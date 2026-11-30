@@ -1,5 +1,15 @@
 # Limited LevelTwo360 agency pilot
 
+## First day with your test site
+
+1. Ask your agency to name a site owner, an Administrator, and a backup contact. Use made-up rooms for these steps.
+2. Wait for the owner to confirm the approved version is live at the [official install link](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fkhisanthax%2Fleveltwo360-cloudflare-template). Sign in with the agency account. Choose Workers Free, a new site, and new storage. Stop if the screen asks for payment.
+3. Save the temporary setup key in the agency password manager. Click **Deploy**. When the build passes, click **Visit**. Enter the key within one hour. Pick a username and a different password for the first Administrator.
+4. Add a test staff member. Assign one test apartment. Sign in as that person. Check that they can open it and cannot open another unit.
+5. Upload test photos. Check each room and doorway. Review the photos before you publish. Make a guest link for one test unit. Open it in a private window. Revoke it. Check that the guest can no longer open a room.
+6. Save an encrypted apartment backup. Keep its password in a separate safe place. Restore the file as a new draft. Check each room and photo. Ask IT to test the full site backup on a separate, empty site. Recheck staff access and removed units after a restore.
+7. Test an approved phone offline. Reconnect it and check removed tours. Record the site version, who tested it, and the result. Keep real photos out until the [six agency checks](../docs/compliance/agency-packet.md) are signed.
+
 ## Before inviting an agency
 
 - Confirm the agency is eligible under the source-available license. The agency appoints a Cloudflare and GitHub installation owner, a LevelTwo360 Administrator and a recovery contact. [Approved license](https://github.com/khisanthax/leveltwo360-cloudflare-template/blob/774273166e49846c6a2e06dd1b00a35a824a93a4/LICENSE)
