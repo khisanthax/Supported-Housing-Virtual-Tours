@@ -1,5 +1,15 @@
 # Development log
 
+## 2026-11-30 - Exact agency installer candidate passed clean installation
+
+**Integration.** #57 -> #56 -> #54 -> #52 -> main. Merge a554412 passed GitHub Actions. Main source ae2f2c6d22d39e7c22079af9a2782320507dc275 adds the first-day handoff links. #55 closed as superseded after checking the complete audit. #53 remains open.
+
+**Candidate for owner approval.** Template commit 6930c31339ccfc4317ca15f8cb9bf1bbae72789f, tree fb9f6447fc59109c15281a52046b1c3317761f07, parent 774273166e49846c6a2e06dd1b00a35a824a93a4. LevelTwo360-agency-pilot-RC.zip SHA-256: a5bcf1be6771e5df165cb1487b66f5e78d7952549c0b33ce95c40f1d9c9e1b72. The exact ZIP and verified Git bundle are held in the maintainer workspace for review. No public template update. This log-only commit is outside the distribution.
+
+**Evidence.** Checked all 125 source files against the extracted ZIP. The only file differences versus the previously rehearsed Phase 2 package were official/PILOT.md and official/README.md. Clean npm install and build, shipped ZIP-reader hash, photo/manifest filters, binding declarations, inactive Help Hub, and fresh Chromium acceptance passed against the extracted candidate. The latter exercised first Administrator enrollment, staff access, draft/photo upload, encrypted recovery into fresh storage, retry, independent agency denial and update with retained data. LICENSE and COPYRIGHT have the same Git blobs as the approved public template. Earlier 112 regressions, 22 Local Only checks, six rooms, ten doorway directions, physical and hosted evidence remain separately recorded below; no new physical phone or live deployment was required. No change to production, paid services, or test installations.
+
+**Handoff.** The official installer still serves 7742731. Owner approval must name the candidate above before the public template is advanced. Then verify the public default branch against that revision before an agency uses the button. Start with synthetic rooms and use the first-day checklist and six agency sign-offs before real data. No additional general software testing cycle is outstanding for the small synthetic pilot.
+
 ## 2026-11-30 - Approved stack merged into main
 
 PR #54 merged into #52 at be4d221 and #52 into main at a554412 after passing CI. The merged main tree matched the reviewed #54 handoff tree, with no application changes from ae80519. PR #55 closed as superseded with both its policy documents and its historical audit entry preserved; #53 remained unmerged. Added links to the first-day and privacy checks in the install guide. Next: build the exact unpublished installer from this integrated main and compare its licensed contents against the approved public template at 7742731.
