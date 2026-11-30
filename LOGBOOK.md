@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-11-30 - First agency install link verified for handoff
+
+Fetched the public default branch again. Commit 6930c31339ccfc4317ca15f8cb9bf1bbae72789f and tree fb9f6447fc59109c15281a52046b1c3317761f07 are the approved release, directly after 774273166e49846c6a2e06dd1b00a35a824a93a4. The 125-file Git archive from that public commit matched the clean-install-tested ZIP byte for byte. LICENSE, COPYRIGHT and bundled license texts matched the prior release. The notices update only the fflate version. Confirmed the first-day instructions, Administrator setup, backup guide and agency safety checklist ship in the archive. No differences or fixes required a second template push or regression run.
+
+[Official Cloudflare Deploy button](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fkhisanthax%2Fleveltwo360-cloudflare-template) passed the reviewed-tree check and returned HTTP 307 to the Cloudflare dashboard with the correct repository. Ready to send with the first-day checklist. Agency IT signs in and starts with sample rooms. Before real use, the agency checks staff assignments, backup and restore, photo permissions, and who may see the tour. No agency installation was started.
+
 ## 2026-11-30 - Approved agency installer published
 
 Fast-forwarded the public template default branch from 7742731 to the owner-approved 6930c31339ccfc4317ca15f8cb9bf1bbae72789f. GitHub returned the exact commit and reviewed tree fb9f6447fc59109c15281a52046b1c3317761f07. The release button verifier passed. The install URL redirected to the Cloudflare dashboard with the correct template repository; the unauthenticated automated dashboard request returned 403. No agency installation was started. The button follows the public default branch. First agency action: open the official link while signed in to the agency account and follow the first-day checklist.
