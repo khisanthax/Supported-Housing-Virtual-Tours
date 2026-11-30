@@ -1,8 +1,16 @@
 # Development log
 
-## Six-room acceptance and recovery · 30 November 2026
+## 2026-11-30 - Six-room tour and interrupted requests
 
-- Intake on the installation branch based on 4d187cb (PR #52). Retrieved the owner-supplied synthetic ZIP from Drive. ZIP CRCs and all six manifest sizes, dimensions (1774 × 887), JPEG decodes and SHA-256 hashes passed. The generated rooms depict individual doors and openings, but a common surveyed floor plan is unavailable. Next: prepare reciprocal sample links, test recovery in a disposable local installation and record visual limitations. Help Hub inactive.
+Work on the agency installer branch (PR #52). Intake c07e58b; implementation 6a61adc. In a disposable local workerd installation, imported six images, saved, reloaded and published one synthetic apartment, and restored a second private draft. Five reciprocal pairs use visible openings; destinations illustrate a walkthrough, particularly the bedroom and bathroom hall connections. The images do not establish a common physical floor plan. Pole projections render, but the bathroom ceiling and floor have abrupt junctions. Mean RGB wrap-boundary differences were 19.00 in Bathroom, 13.68 in Kitchen and 12.75 in Entrance (0-255 scale), compared with ordinary neighboring-column differences of 3.01, 2.61 and 2.59 respectively. All original bytes retained.
+
+Chromium activated all ten guest hotspot directions. After two injected 503s the old room stayed displayed, then retry opened the destination. The staff editor retained a title edit after two lost post-commit replies, saved exactly one revision and reopened it for preview. Guest access to staff data and editor access to account management were denied. Revocation blocked the catalog, manifest and image. Encrypted backup restoration preserved the manifest and six JPEGs byte for byte and rejected a wrong password.
+
+Affected guest catalog, viewer, request recovery, guided editor, cloud store, photo validation, Worker routes, schemas and official migration. The official installation backup initially rejected a missing table write barrier. Adding update and delete barriers restored the full installation recovery check. 97 regression tests and Chromium setup/restore/rollback acceptance passed before final buffer optimization. Reproduce with npm run build and node official/six-room-acceptance.mjs <synthetic-zip> <private-output-folder>. The local output retains the installations and backup. No hosted or Help Hub changes. Remaining gates: final branch CI, isolated edge CPU evidence and physical device/agency approval.
+
+## Six-room acceptance and recovery Â· 30 November 2026
+
+- Intake on the installation branch based on 4d187cb (PR #52). Retrieved the owner-supplied synthetic ZIP from Drive. ZIP CRCs and all six manifest sizes, dimensions (1774 Ã— 887), JPEG decodes and SHA-256 hashes passed. The generated rooms depict individual doors and openings, but a common surveyed floor plan is unavailable. Next: prepare reciprocal sample links, test recovery in a disposable local installation and record visual limitations. Help Hub inactive.
 
 ## Deployment-time setup key and website handoff Â· 20 November 2026
 
