@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 - Approved stack merged into main
+
+PR #54 merged into #52 at be4d221 and #52 into main at a554412 after passing CI. The merged main tree matched the reviewed #54 handoff tree, with no application changes from ae80519. PR #55 closed as superseded with both its policy documents and its historical audit entry preserved; #53 remained unmerged. Added links to the first-day and privacy checks in the install guide. Next: build the exact unpublished installer from this integrated main and compare its licensed contents against the approved public template at 7742731.
+
 ## 2026-11-30 - Owner-approved agency stack integration
 
 Reviewed #52, #54, #55, #56 and #57 and their green checks. Merged #57 into #56 (1656cf2) and #56 into #54 (36c11c0). Both merge trees match ae80519 exactly. Compared all #55 compliance documents and the roadmap: no original lines were lost. Brought over the missing historical audit log entry and added a short day-one guide. Reuse the 112 tests, 22 local browser checks, ten doorway directions, encrypted recovery and hosted revocation evidence above the original audit. Next: merge #54 and #52, close the superseded review, and test a clean unpublished distribution from main. #53 stays open and inactive.

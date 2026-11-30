@@ -1,5 +1,7 @@
 # Install LevelTwo360 on your agency’s Cloudflare account
 
+Start with the [first-day checklist](PILOT.md#first-day-with-your-test-site). It covers sign-in, test rooms, guest links, and a backup. Use the [agency safety check](../docs/compliance/agency-packet.md) before you add real photos.
+
 A full restore cleans old photos and opens with all tours in draft and old guest links revoked. Check the staff list and all past withdrawals before sharing again. Old archives and the old installation keep their original data.
 
 ## Before you start
