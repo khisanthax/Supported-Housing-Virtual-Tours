@@ -1,5 +1,7 @@
 # Agency pilot readiness checklist
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 **Current verdict — Ready with restrictions for a synthetic, staff-led rehearsal. Real apartments and client-facing invitations are on hold.** All boxes below are blank because this audit did not inspect an agency installation, premises authorization, contract or device. The sponsor records the decision privately after evidence is reviewed.
 
 ## What may be rehearsed now

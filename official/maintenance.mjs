@@ -212,7 +212,7 @@ async function verifyRestoredImage(site,key,bytes){
   for (const delay of [0,250,1000,3000,8000,16000,32000,10000]) {
     if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
     try {
-      if(!(await site.readImage(key)).equals(Buffer.from(cleanJpeg(bytes))))throw new MaintenanceError('A destination photo has different content.');
+      if(!(await site.readImage(key)).equals(bytes))throw new MaintenanceError('A destination photo has different content.');
       return;
     } catch(error){if(!error.retryable&&error.status!==404)throw error;}
   }
@@ -226,7 +226,7 @@ async function restoreVerifiedCopy(site,{path,privateKey,expectedDigest}){
   const previous=await getState(query);
   if(previous?.restored_from===expectedDigest&&previous.origin===site.origin){
     const verified=await verifySnapshot(path,{privateKey,onImage:async(key,bytes)=>{
-      if(!validImageName(key)||!(await site.readImage(key)).equals(bytes))
+      if(!validImageName(key)||!(await site.readImage(key)).equals(Buffer.from(cleanJpeg(bytes))))
         throw new MaintenanceError('The recovered installation does not match the archive image storage.');
     }});
     verified.database.close();

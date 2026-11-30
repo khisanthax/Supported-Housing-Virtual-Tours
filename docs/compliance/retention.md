@@ -1,5 +1,7 @@
 # Draft data ownership and retention policy
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 **Owner for adoption:** agency records/privacy officer. Under the published template license, the agency controls its installation and its agency data. Confirm property-owner permissions, image copyright and any tenant rights before approving capture. The agency designates a records custodian, backup custodian and alternate. Only the custodian authorizes disposal or release. Any hosting or support provider receives a limited purpose and written confidentiality, return and disposal duties. [Agency license](https://github.com/khisanthax/leveltwo360-cloudflare-template/blob/774273166e49846c6a2e06dd1b00a35a824a93a4/LICENSE)
 
 These are **proposed pilot limits** for counsel and the agency to approve. Contracts, record-specific duties, safety holds and litigation holds take precedence. Keep any required participant or clinical record in the agency system of record under its own schedule. Each approval must state the actual period and owner. The app automatically enforces only the behaviors identified in the inventory.

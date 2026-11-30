@@ -1,5 +1,7 @@
 # Data inventory and data flow
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 This inventory describes data classes in the reviewed source and deployment manifests. Real files, customer databases, dashboards and logs were outside the audit. **Sensitive location** means a unit could be found or connected to a program. **Restricted** includes identity, credentials, private content and records requiring legal review. A synthetic fixture may follow the same path without the corresponding real-world exposure.
 
 ```mermaid

@@ -1,5 +1,7 @@
 # Security remediation roadmap
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 **Current release decision:** run a synthetic rehearsal. Real content awaits agency sign-off on G01–G06. Each row has an accountable role and a closeout artifact. Effort estimates assume one small agency and the reviewed Cloudflare configuration. Schedule dates are for the agency and product owner to assign.
 
 | Sequence | Owner | Work and exit evidence |

@@ -1,5 +1,7 @@
 # Compliance and security matrix
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 **Decision scope.** P0 blocks an agency pilot using real apartment content until the stated control or a tested alternative is accepted. P1 is required before production adoption. P2 is a recommended improvement. P3 is optional longer-term work. A synthetic evaluation may be used to close P0 items. Severity reflects plausible harm to people, confidentiality or availability in the named scenario. Complexity is estimated effort: S is hours to two working days, M is several days to two weeks, L is multi-party or architectural work. Legal/procurement lead time can exceed engineering effort. References E01–E11 are in the [verification record](evidence.md).
 
 ## Pilot and production decisions

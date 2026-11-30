@@ -1,5 +1,7 @@
 # LevelTwo360 agency pilot review
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 **Decision on 30 November 2026 — Ready with restrictions.** An agency can rehearse capture, editing, publishing, guided viewing, revocation and recovery with synthetic apartments on an isolated installation. **Hold real apartment photography and client-facing invitations until the agency closes the P0 gates below.** A vacant unit can still reveal a protected location. Leadership can authorize the narrow vacant-unit pilot after receiving the evidence in the checklist. This review grants no authority to use tenant records, PHI or confidential locations.
 
 | What leadership needs to know | Decision evidence |

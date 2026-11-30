@@ -1,5 +1,7 @@
 # LevelTwo360 deployment roadmap
 
+**Phase 2.** Use the [six agency gates](docs/compliance/agency-packet.md). The old public template is on hold for real data. Verify the private candidate before owner approval. The Help Hub stays inactive.
+
 ## New York agency privacy and security review · 30 November 2026
 
 **Synthetic rehearsal may proceed. Real apartment photography and client invitations remain on hold pending agency gates.** Earlier Workers Free acceptance establishes technical feasibility. Approval for a particular agency, location, data class and audience requires separate evidence.

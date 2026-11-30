@@ -7,7 +7,7 @@ import {generateKeyPairSync,randomBytes} from 'node:crypto';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {openInstallation,backUp,restore} from './maintenance.mjs';
 
-const root=resolve(import.meta.dirname,'..');
+const root=resolve(process.env.LT360_ACCEPTANCE_ROOT ?? resolve(import.meta.dirname,'..'));
 const path=await mkdtemp(join(tmpdir(),'lt360-official-'));
 const assets=join(root,'cloudflare','generated');
 const cfg=JSON.parse(await readFile(join(root,'wrangler.jsonc'),'utf8'));
@@ -141,6 +141,10 @@ try {
   await expect(first,origin,'/api/staff/accounts',201,{method:'POST',cookie,body:{username:'synthetic-editor',role:'editor',password:'Synthetic editor test password'}});
   const editor=await expect(first,origin,'/api/staff/sign-in',200,{method:'POST',body:{username:'synthetic-editor',password:'Synthetic editor test password'}});
   await expect(first,origin,'/api/staff/accounts',403,{cookie:editor.headers.get('Set-Cookie').split(';')[0]});
+  const restricted=editor.headers.get('set-cookie').split(';')[0];
+  await expect(first,origin,'/api/staff/drafts/'+apartment.id,403,{cookie:restricted});
+  await expect(first,origin,'/api/staff/offline',403,{cookie:restricted});
+  await expect(first,origin,'/api/staff/apartments/'+apartment.id,400,{method:'PATCH',cookie,body:{action:'publish',expectedVersion:apartment.version}});
   await expect(first,origin,'/api/staff/apartments/'+apartment.id,200,{method:'PATCH',cookie,body:{action:'publish',privacyReviewed:true,expectedVersion:apartment.version}});
   // The fixture KV is immediately coherent. Skip only the production wait.
   await site.query('UPDATE versions SET available=0 WHERE apartment=?',[apartment.id]);
@@ -150,6 +154,12 @@ try {
   const invitation={token:new URL(share.url).hash.slice(1),code:share.code};
   await expect(first,origin,'/api/guest/unlock',200,{method:'POST',body:invitation});
   await site.query("INSERT INTO uac_policy(key,value,changed_by,changed_at) VALUES('sharing.enabled',1,?,?)",[admin,Date.now()]);
+  // Seed private location bytes as an older installation could have stored them.
+  const legacyKey=Object.values(photos)[0], cleanSource=await site.readImage(legacyKey);
+  const marker=Buffer.from('synthetic-camera-tag');
+  const legacyBytes=Buffer.concat([cleanSource.subarray(0,2),Buffer.from([255,254,0,marker.length+2]),marker,cleanSource.subarray(2)]);
+  await site.writeImage(legacyKey,legacyBytes);
+  await site.query('UPDATE photos SET bytes=? WHERE id=?',[legacyBytes.length,legacyKey]);
   const savedAudit=await site.query('SELECT * FROM access_history');
   await prepare(site.db); // Same release reapplied to existing records.
   assert.equal((await expect(first,origin,'/setup',303)).headers.get('Location'),'/staff');
@@ -203,7 +213,8 @@ try {
   for(const table of ['permissions','staff_accounts','uac_policy'])
     assert.deepEqual(await target.query('SELECT * FROM '+table+' ORDER BY rowid'),await site.query('SELECT * FROM '+table+' ORDER BY rowid'));
   assert.deepEqual(await target.query('SELECT * FROM access_history'),savedAudit);
-  for(const id of Object.values(photos))assert.deepEqual(await target.readImage(id),await site.readImage(id));
+  for(const id of Object.values(photos))assert.deepEqual(await target.readImage(id),id===legacyKey?cleanSource:await site.readImage(id));
+  assert.deepEqual(await site.readImage(legacyKey),legacyBytes);
   const newCookie=await login(second,restoredOrigin);
   await expect(second,restoredOrigin,'/api/staff/drafts/'+apartment.id,200,{cookie:newCookie});
   await expect(second,restoredOrigin,'/api/staff/drafts/'+apartment.id,401,{cookie});

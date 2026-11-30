@@ -1,5 +1,7 @@
 # Regulatory applicability assessment
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 **Decision basis, 30 November 2026.** Law binds people and organizations according to their activities, records and contracts. Evaluate the housing program, the relevant division of the agency, the operator, the software publisher and each subprocessor separately. Under the proposed boundary, staff show property-only material and keep referrals, resident records and the address crosswalk in agency systems. A username can identify an employee. A neutral code can identify a resident when the recipient has a roster. Counsel must sign off on the agency’s actual facts before real photography.
 
 ## Federal duties

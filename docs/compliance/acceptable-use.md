@@ -1,5 +1,7 @@
 # Acceptable use and privacy guidelines for staff
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 **Use LevelTwo360 to show rooms and how they connect.** If a task requires a resident’s name, diagnosis, referral, current address, appointment or case note, do it in the agency’s approved system. Keep tours useful with a neutral unit code and descriptions such as “Bedroom,” “Step at entrance,” or “Door to kitchen.”
 
 ## Before taking any picture

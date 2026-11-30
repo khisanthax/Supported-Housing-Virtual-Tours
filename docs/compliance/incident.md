@@ -1,5 +1,7 @@
 # Draft security incident response plan
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 A forwarded tour, a photo showing a resident, an exposed shelter location, a lost offline device or an unexpected agency appearing in a catalog should trigger this plan. Staff report suspected exposure immediately through the agency’s private on-call channel. If a location disclosure creates immediate physical danger, use the agency’s established emergency and resident-safety procedures at once.
 
 ## First hour

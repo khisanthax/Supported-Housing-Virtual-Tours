@@ -1,5 +1,7 @@
 # Security and privacy overview
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 **What a tour needs.** A renter can explore the layout, move between panoramas and compare features such as doorways or kitchen access. A neutral unit code, room names, a set of approved images and navigation links are sufficient. Staff can present the tour on their screen. Keep the mapping from unit code to street address, any referral and any appointment in the agency’s existing authorized system. Viewing should be optional and staff should offer another way to see the unit.
 
 | Operating model | Who controls or sees data | Pilot decision |

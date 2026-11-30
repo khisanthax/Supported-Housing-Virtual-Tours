@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 — Phase 2 release verification and staff packet (after e40b8bf)
+
+Added typed photo/manifest round trips, actual vendor bundle hash, oversized input rejection, privacy-confirmation denial, first-login restrictions and a tagged legacy image in the restore drill. Updated the six agency gates, staff packet, backup guide and roadmap. 112 regression tests passed; 22 Local Only browser checks and its encrypted Migration Center import passed using synthetic data. The local six-room test checks the sanitized source on restart. Added a local-only template rehearsal helper that keeps the approved template tree unchanged. Next: verify the staged package and complete the matrix with the results.
+
 ## 2026-11-30 — Phase 2 intake, access and restore safeguards (PRs #55 and #56)
 
 Started from #56, brought in the #55 review packet and roadmap. The shared JPEG filter now protects browser imports, local storage, encrypted apartment exports, cloud upload storage and full-installation recovery into fresh resources. Declared room and layout fields survive; unrelated manifest fields are discarded. A restored installation sets publications to drafts and revokes old invitations before opening. Publishing requires a staff privacy confirmation tied to the draft revision. Staff without a scope now start with no apartments, limited editing rights, and no offline-download permission. Existing explicit policies remain effective. Current baseline passed 109 regression tests, official Chromium recovery and all 22 Local Only browser checks before the final offline gate changes. Next: rerun the integrated tests, migration, and isolated template checks. No production or template publication.

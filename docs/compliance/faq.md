@@ -1,5 +1,7 @@
 # Security and compliance FAQ
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 **Can we start a pilot?** Yes, with synthetic apartments and staff acting as viewers. Before the first real vacant unit the agency must complete six documented gates. The initial approved real-unit model is staff-presented. Guest links need a separate audience decision. [Pilot checklist](pilot.md)
 
 **Can the service work without client records?** Yes. The tour requires a property label, room images and navigation. Keep addresses, applications, referrals, viewing appointments and the client-to-unit mapping in the agency’s existing system. Do not create client usernames for the pilot. Even a mailbox can associate a person with a housing program.

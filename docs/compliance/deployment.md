@@ -1,5 +1,7 @@
 # Secure deployment checklist
 
+**Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
+
 **Owner:** agency IT lead. **First deployment:** one installation for one agency, with invented content until sign-off. Use the current [agency installation guide](../../official/README.md) and record release and operator evidence in a restricted agency folder. The public template and project pilot branch differ. These are operator verification steps for an approved environment.
 
 ## Before provisioning
