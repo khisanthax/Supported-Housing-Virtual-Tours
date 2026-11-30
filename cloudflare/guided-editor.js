@@ -43,13 +43,45 @@ export async function createGuidedEditor({showTour,currentRoom,coordinatesAt,pau
   let deletingDoor=false;
   async function deleteDoor(index){if(busy||deletingDoor)return;const from=currentRoom(),link=from?.links[index];if(!link)return;const target=draft.tour.rooms.find(r=>r.id===link.target),pair=link.pairId,reliable=canDeletePair(draft.tour,from,link);cancelPlacement();objects.clear();deletingDoor=true;const confirmation=dialog('Delete doorway connection?',(d,close)=>{d.append(el('p',from.name+' ↔ '+target.name),el('p','This removes the selected doorway and its matching return doorway. Both rooms and their photographs will be kept.'),el('p',reliable?'Selected doorway: '+pair:'Legacy arrow has no reliable pair identity. No deletion is permitted until the relationship is reviewed.'),button('Delete Doorway',async()=>{if(!reliable){say('No reliable return-pair identity. No connection was deleted; review legacy directions before changing them.');close();return;}close();await change(n=>{const r=n.tour.rooms.find(r=>r.id===from.id);const i=pair?r.links.findIndex(l=>l.pairId===pair&&l.target===link.target):r.links.indexOf(r.links[index]);if(i<0)throw Error('Doorway changed. Reopen it before deleting.');n.tour.layoutCheckpoint??={version:1,created:Date.now(),layout:captureLayout(n.tour)};removeConnection(n.tour,r,i);},'Doorway deleted. Undo restores the pair.',undefined,'Delete doorway');}));});confirmation.addEventListener('close',()=>{deletingDoor=false;},{once:true});}
   const clone=()=>({tour:structuredClone(draft.tour),images:new Map(draft.images)});
+  let unsaved;
+  const recovery=el('section');
+  recovery.hidden=true;
+  $('guide-status').after(recovery);
+  window.addEventListener('beforeunload',event=>{if(unsaved){event.preventDefault();event.returnValue='';}});
+  async function retryEdit(){
+    if(busy || !unsaved)return;
+    busy=true;
+    try{await persistEdit(unsaved);}
+    catch(error){offerRecovery(error);}
+    finally{busy=false;lockControls(false);}
+  }
+  function offerRecovery(error){
+    const conflict=error.status===409;
+    recovery.replaceChildren(el('p',conflict?'Someone saved a newer version. Download your unsaved work before reopening the latest draft.':'Your edit is still in this tab. Keep it open until the save succeeds.'));
+    if(!conflict)recovery.append(button('Retry saving',retryEdit));
+    recovery.append(button('Back up unsaved edit',()=>exportBackup(unsaved.next)));
+    if(conflict)recovery.append(button('Open latest draft',()=>{if(confirm('Discard the unsaved copy in this tab and open the latest cloud draft?')){unsaved=null;location.reload();}}));
+    recovery.hidden=false;say(error.message);
+  }
+  async function persistEdit(edit){
+    revision=await saveDraft(edit.next,revision,edit.progress,{trace:edit.trace});
+    if(edit.label)history.record(draft.tour,edit.next.tour,edit.label);
+    draft=edit.next;unsaved=null;recovery.hidden=true;render();
+    if(step===2||step===4)await view();
+    say(edit.message);
+  }
   async function change(mutate,message=words.saved,progress=()=>{},label,suppliedTrace){
     if(!can(access,'apartment.edit'))throw Error('This tour is read-only. Open Edit from the Gallery.');
     if(edition.localOnly&&!graphMode(draft.tour)&&label!=='Choose panorama workflow')throw Error('Open Connect Rooms and choose Use panorama connections before editing this older tour. Its saved data is unchanged.');
+    if(unsaved){
+      if(suppliedTrace && suppliedTrace===unsaved.trace){await retryEdit();if(unsaved)throw Error('Save still pending.');return;}
+      throw Error('Resolve the unsaved edit before making another change.');
+    }
     if(busy)throw Error('Please wait for this save to finish.');busy=true;lockControls(true);say('Saving…');
     const trace=suppliedTrace??beginOperation('editor',new URL(location.href).searchParams.get('apartment'));const stage=/doorway/i.test(label??'')?(/delete/i.test(label)?'doorway-delete':/move|reposition/i.test(label)?'doorway-move':'doorway-place'):/layout|room|grid/i.test(label??'')?'layout-change':'viewpoint-change';trace.mark(stage);
-    try{const next=clone();if(!next.tour.rooms.length)enablePanorama(next.tour);mutate(next);reconcileGrid(next.tour);validateDraft(next);if(next.tour.rooms.length>draft.tour.rooms.length)trace.mark('room-create',{count:next.tour.rooms.length-draft.tour.rooms.length});revision=await saveDraft(next,revision,progress,{trace});if(label)history.record(draft.tour,next.tour,label);draft=next;render();if((step===2||step===4))await view();say(message);}
-    catch(error){render();say(error.message+words.kept);throw error;}
+    try{const next=clone();if(!next.tour.rooms.length)enablePanorama(next.tour);mutate(next);reconcileGrid(next.tour);validateDraft(next);if(next.tour.rooms.length>draft.tour.rooms.length)trace.mark('room-create',{count:next.tour.rooms.length-draft.tour.rooms.length});const edit={next,trace,label,progress,message};
+      try{await persistEdit(edit);}catch(error){if(!edition.localOnly&&(error.temporary||error.status===409||error.status===429))unsaved=edit;throw error;}}
+    catch(error){render();if(unsaved)offerRecovery(error);else say(error.message+words.kept);throw error;}
     finally{busy=false;lockControls(false);}
   }
   function lockControls(locked){for(const control of document.querySelectorAll('.guide-main button,.guide-main input,.guide-main select,.guide-dialog button'))control.disabled=locked;if(!locked){$('guide-prev').disabled=step===1;syncUndo();doorDrag.decorate(draft.tour.rooms);}}

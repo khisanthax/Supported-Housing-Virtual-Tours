@@ -1,9 +1,24 @@
 import {beginOperation} from './operation-trace.js';
-let pendingTrace;
+import {recoverRequest} from '/sharing/request-recovery.js';
+const uploadKeys = new WeakMap();
+const newKey = () => crypto.randomUUID().replaceAll('-', '');
+let pendingPayload, pendingKey, pendingTrace;
 let apartment = new URLSearchParams(location.search).get('apartment');
 let savedPhotos = new Map();
 
 async function request(path, options) {
+  if (!options?.method || options.headers?.['Idempotency-Key']) {
+    try {
+      return await recoverRequest('/api/staff/' + path, options, async response => {
+        const image = path.includes('/images/');
+        const value = image ? await response.blob() : await response.json();
+        return image ? {blob: () => value} : {json: () => value};
+      });
+    } catch (error) {
+      if (error.status === 401) location.assign('/staff');
+      throw error;
+    }
+  }
   const response = await fetch('/api/staff/' + path, options);
   if (response.status === 401) location.assign('/staff');
   if (!response.ok) throw new Error((await response.json()).error);
@@ -33,20 +48,21 @@ async function performSaveDraft({ tour, images }, revision, progress = () => {},
     let photo = savedPhotos.get(room);
     if (photo?.blob !== blob) {
       progress('Uploading ' + tour.rooms.find(item => item.id === room).name + ' (' + (uploaded.size + 1) + ' of ' + images.size + ')…');
-      const result = await request('photos'+(options.purpose==='uploads'?'?purpose=uploads&apartment='+apartment:''), { method: 'POST', headers: { 'Content-Type': 'image/jpeg',...options.trace?.headers() }, body: blob });
+      if (!uploadKeys.has(blob)) uploadKeys.set(blob, newKey());
+      const result = await request('photos'+(options.purpose==='uploads'?'?purpose=uploads&apartment='+apartment:''), { method: 'POST', headers: { 'Content-Type': 'image/jpeg','Idempotency-Key':uploadKeys.get(blob),...options.trace?.headers() }, body: blob });
       photo = { blob, id: (await result.json()).id };
       savedPhotos.set(room, photo);
     }
     uploaded.set(room, photo);
   }
   progress('Saving shared draft…');
-  const response = await request('apartments', {
-    method: 'POST', headers: { 'Content-Type': 'application/json',...options.trace?.headers() },
-    body: JSON.stringify({
+  const body = JSON.stringify({
       tour, photos: Object.fromEntries([...uploaded].map(([room, photo]) => [room, photo.id])),
       replacement: apartment, expectedVersion: revision, draft: true,...(options.purpose==='uploads'?{purpose:'uploads'}:{})
-    })
-  });
+    });
+  if (body !== pendingPayload) {pendingPayload = body; pendingKey = newKey();}
+  const response = await request('apartments', {method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':pendingKey,...options.trace?.headers()},body});
+  pendingPayload = pendingKey = undefined;
   const result = await response.json();
   apartment = result.id;
   savedPhotos = uploaded;

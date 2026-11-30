@@ -13,7 +13,10 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 export async function inspectJpeg(blob) {
   if (!(blob instanceof Blob) || blob.size < 4 || blob.size > MAX_IMAGE) throw new Error('Each JPEG must be under 40 MB.');
   // Scan segment headers without decoding a potentially oversized image.
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return inspectJpegBytes(new Uint8Array(await blob.arrayBuffer()));
+}
+
+export function inspectJpegBytes(bytes) {
   if (bytes[0] !== 255 || bytes[1] !== 216) throw new Error('Choose a stitched JPEG image.');
   for (let i = 2; i + 3 < bytes.length;) {
     if (bytes[i++] !== 255) break;

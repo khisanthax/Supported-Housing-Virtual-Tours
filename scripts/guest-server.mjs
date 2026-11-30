@@ -200,7 +200,7 @@ export async function createSharingServer({ database, origin, staffPassphrase, t
         if (offlineFiles.has(asset)) return respond(res,200,await readFile(new URL(asset,pages)),offlineFiles.get(asset));
         throw fail(404,'Not found.');
       }
-      if (method === 'GET' && /^\/sharing\/(staff\.js|staff-login\.js|guest\.js|sharing\.css)$/.test(route)) {
+      if (method === 'GET' && /^\/sharing\/(staff\.js|staff-login\.js|guest\.js|request-recovery\.js|sharing\.css)$/.test(route)) {
         const filename = route.split('/').pop();
         if (filename === 'staff.js') {
           requireStaff(req);

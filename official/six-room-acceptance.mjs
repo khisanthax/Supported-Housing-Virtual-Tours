@@ -1,0 +1,148 @@
+// Local-only acceptance. Input is the owner's synthetic six-room fixture.
+import assert from 'node:assert/strict';
+import {readFile,writeFile,mkdtemp,mkdir,readdir} from 'node:fs/promises';
+import {join,resolve,extname,sep} from 'node:path';
+import {randomBytes,randomUUID,createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {chromium} from 'playwright';
+import {encryptBackup,decryptBackup} from '../dist/encrypted-backup.js';
+import {unzipSync} from '../dist/vendor/backup-crypto.js';
+import {inspectJpeg} from '../dist/tour-package.js';
+const [archive,output]=process.argv.slice(2);
+if(!archive||!output) throw Error('Supply the six-room ZIP and a private local output folder.');
+const root=resolve(import.meta.dirname,'..');
+await mkdir(output,{recursive:true});
+const run=await mkdtemp(join(resolve(output),'acceptance-'));
+const cfg=JSON.parse(await readFile(join(root,'wrangler.jsonc'),'utf8'));
+const assets=join(root,'cloudflare','generated');
+const origin='https://synthetic-six.local-test.workers.dev';
+const names=['Entrance','Living Room','Dining Room','Kitchen','Bedroom','Bathroom'];
+const files=unzipSync(new Uint8Array(await readFile(archive)));
+const tour={id:'six-room-sample',title:'Six-room sample apartment',subtitle:'Synthetic functional test',startRoom:'entrance',rooms:[]};
+const images=new Map();
+for(const [i,name] of names.entries()){
+  const id=name.toLowerCase().replaceAll(' ','-');
+  const file=String(i+1).padStart(2,'0')+'_'+id.replaceAll('-','_')+'.jpg';
+  const image=new Blob([files[file]],{type:'image/jpeg'});
+  assert.deepEqual(await inspectJpeg(image),{width:1774,height:887});
+  const row=JSON.parse(new TextDecoder().decode(files['README.json'])).images[i];
+  assert.equal(row.name,file);assert.equal(row.bytes,image.size);
+  assert.equal(createHash('sha256').update(files[file]).digest('hex'),row.sha256);
+  images.set(id,image);
+  tour.rooms.push({id,name,image:'images/'+id+'.jpg',initialView:{yaw:0,pitch:0,fov:1.45},links:[]});
+}
+// Door centers in the 400 x 200 inspection sheet, measured per panorama.
+const doors=[[0,20,105,1,367,103],[1,50,102,2,44,104],[2,312,101,3,380,103],[0,354,102,4,343,108],[2,356,104,5,52,108]];
+doors.forEach(([a,x,y,b,xx,yy],i)=>{
+  for(const [from,to,u,v] of [[a,b,x,y],[b,a,xx,yy]]){
+    const yaw=(u/400-.5)*2*Math.PI,pitch=(.5-v/200)*Math.PI;
+    tour.rooms[from].links.push({target:tour.rooms[to].id,yaw,pitch,pairId:'door-'+(i+1)});
+    if(tour.rooms[from].links.length===1)tour.rooms[from].initialView.yaw=yaw;
+  }
+});
+const pw=randomBytes(24).toString('base64url');
+const encrypted=await encryptBackup({tour,images},pw);
+await writeFile(join(run,'six-room.shtour.zip'),Buffer.from(await encrypted.arrayBuffer()));
+await writeFile(join(run,'local-backup-password.txt'),pw,{mode:0o600});
+await assert.rejects(decryptBackup(encrypted,pw+'x'));
+const restored=await decryptBackup(encrypted,pw);
+assert.deepEqual(restored.tour,tour);
+for(const [id,img] of images)assert.deepEqual(await img.arrayBuffer(),await restored.images.get(id).arrayBuffer());
+const bundle=join(run,'bundle');
+execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','deploy','--dry-run','--config','wrangler.jsonc','--outdir',bundle],{cwd:root,windowsHide:true,stdio:'pipe',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+const key=randomBytes(32).toString('hex');
+const mf=new Miniflare(convertV4MiniflareOptions({d1Persist:join(run,'d1'),kvPersist:join(run,'kv'),durableObjectsPersist:join(run,'do'),workers:[{name:'six',modules:true,script:await readFile(join(bundle,'worker.js'),'utf8'),compatibilityDate:cfg.compatibility_date,compatibilityFlags:cfg.compatibility_flags,bindings:{...cfg.vars,LT360_INSTALL_KEY:key},d1Databases:{DB:cfg.d1_databases[0].database_id},kvNamespaces:{PHOTOS:cfg.kv_namespaces[0].id},durableObjects:{STAFF_LOGIN:{className:'StaffLogin',useSQLite:true}},serviceBindings:{ASSETS:async req=>{
+  const file=resolve(assets,'.'+new URL(req.url).pathname);
+  if(!file.startsWith(assets+sep))return new Response(null,{status:404});
+  const mime={'.js':'text/javascript','.css':'text/css','.jpg':'image/jpeg','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
+  try{return new Response(await readFile(file),{headers:{'Content-Type':mime[extname(file)]||'text/html'}});}catch{return new Response(null,{status:404});}
+}}}]}));
+let browser;
+try{
+const db=await mf.getD1Database('DB');
+for(const file of (await readdir(join(root,'official/migrations'))).sort())await db.exec((await readFile(join(root,'official/migrations',file),'utf8')).replace(/^\s*--.*$/gm,'').replace(/\r?\n/g,' '));
+const api=async(path,status,{method='GET',body,cookie='',operation}={})=>{
+  const jpeg=body instanceof Blob;
+  const res=await mf.dispatchFetch(origin+path,{method,redirect:'manual',headers:{Origin:origin,Cookie:cookie,'Content-Type':jpeg?'image/jpeg':'application/json',...(operation?{'Idempotency-Key':operation}:{})},...(body===undefined?{}:{body:jpeg?await body.arrayBuffer():JSON.stringify(body)})});
+  assert.equal(res.status,status,path+' '+(res.status===status?'':await res.text()));return res;
+};
+const password=randomBytes(24).toString('hex');
+await api('/api/official/enroll',200,{method:'POST',body:{code:key,username:'owner',password}});
+const login=async username=>(await api('/api/staff/sign-in',200,{method:'POST',body:{username,password}})).headers.get('set-cookie').split(';')[0];
+const cookie=await login('owner');
+await api('/api/staff/accounts',201,{method:'POST',cookie,body:{username:'tester',password,role:'editor'}});
+await api('/api/staff/accounts',403,{cookie:await login('tester')});
+const photos={};
+for(const [id,body] of images){
+  const args={method:'POST',cookie,body,operation:randomUUID().replaceAll('-','')};
+  const first=await (await api('/api/staff/photos',201,args)).json();
+  assert.equal((await (await api('/api/staff/photos',201,args)).json()).id,first.id);
+  photos[id]=first.id;
+}
+const save={method:'POST',cookie,operation:randomUUID().replaceAll('-',''),body:{tour,photos,draft:true}};
+const apartment=await(await api('/api/staff/apartments',201,save)).json();
+assert.equal((await(await api('/api/staff/apartments',201,save)).json()).id,apartment.id);
+const path='/api/staff/drafts/'+apartment.id;
+assert.deepEqual((await(await api(path,200,{cookie})).json()).tour,tour);
+const copy=await(await api('/api/staff/apartments',201,{method:'POST',cookie,body:{tour:restored.tour,photos,draft:true}})).json();
+assert.notEqual(copy.id,apartment.id);
+for(const room of tour.rooms){
+ const r=await api('/api/staff/tours/'+copy.id+'/images/'+room.id+'?version=1',200,{cookie});
+ assert.deepEqual(Buffer.from(await r.arrayBuffer()),Buffer.from(await restored.images.get(room.id).arrayBuffer()));
+}
+await api('/api/staff/apartments/'+apartment.id,200,{cookie,method:'PATCH',body:{action:'publish',expectedVersion:1}});
+await db.prepare('UPDATE versions SET available=0 WHERE apartment=?').bind(apartment.id).run();
+const share=await(await api('/api/staff/shares',201,{method:'POST',cookie,body:{apartments:[apartment.id],expires:Date.now()+600000,wordCount:3}})).json();
+const unlocked=await api('/api/guest/unlock',200,{method:'POST',body:{token:new URL(share.url).hash.slice(1),code:share.code}});
+const guest=unlocked.headers.get('set-cookie').split(';')[0];
+assert.deepEqual((await(await api('/api/guest/catalog',200,{cookie:guest})).json()).map(x=>x.id),[apartment.id]);
+await api(path,401,{cookie:guest});
+browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:412,height:915}});
+page.on('pageerror',e=>console.error('browser:',e.message));
+let faults=0;
+await page.route('**/*',async route=>{
+ const r=route.request();if(new URL(r.url()).origin!==origin)return route.abort();
+ if(r.url().endsWith('/images/living-room')&&faults>0){faults--;return route.fulfill({status:503,body:'Temporarily unavailable'});}
+ const reply=await mf.dispatchFetch(r.url(),{method:r.method(),headers:{...await r.allHeaders(),Cookie:guest},redirect:'manual'});
+ return route.fulfill({status:reply.status,headers:Object.fromEntries(reply.headers),body:Buffer.from(await reply.arrayBuffer())});
+});
+await page.goto(origin+'/guest/tour/'+apartment.id);
+const here=async id=>page.waitForFunction(id=>location.hash==='#'+id&&document.querySelector('#loading').hidden,id,{timeout:10000});
+await here('entrance');
+const door=async id=>{const room=tour.rooms.find(r=>r.id===id);await page.locator('[aria-label="Go to '+room.name+'"]').dispatchEvent('click');};
+faults=2;await door('living-room');await page.getByRole('button',{name:'Try again'}).waitFor();
+assert.equal(await page.locator('#scene-name').textContent(),'Entrance');
+await page.getByRole('button',{name:'Try again'}).click();await here('living-room');
+for(const id of ['dining-room','kitchen','dining-room','bathroom','dining-room','living-room','entrance','bedroom','entrance']){await door(id);await here(id);}
+await page.screenshot({path:join(run,'guest-entrance.png')});
+// Exercise the normal guided editor on the restored, unpublished copy.
+const staff=await browser.newPage({viewport:{width:1280,height:800}});
+staff.on('pageerror',e=>console.error('editor:',e.message));
+let lostReplies=2;
+await staff.route('**/*',async route=>{
+ const r=route.request();if(new URL(r.url()).origin!==origin)return route.abort();
+ const reply=await mf.dispatchFetch(r.url(),{method:r.method(),headers:{...await r.allHeaders(),Cookie:cookie},redirect:'manual',...(r.postDataBuffer()?{body:r.postDataBuffer()}:{})});
+ const body=Buffer.from(await reply.arrayBuffer());
+ if(r.method()==='POST'&&r.url().endsWith('/api/staff/apartments')&&reply.ok&&lostReplies>0){lostReplies--;return route.fulfill({status:503,body:'connection interrupted after commit'});}
+ return route.fulfill({status:reply.status,headers:Object.fromEntries(reply.headers),body});
+});
+await staff.goto(origin+'/staff/editor/?apartment='+copy.id);
+const title=staff.locator('#guide-title');
+await staff.waitForFunction(()=>document.querySelector('#guide-title')?.value==='Six-room sample apartment');
+await title.fill('Six-room restored preview');await title.press('Tab');
+await staff.getByRole('button',{name:'Retry saving'}).click();
+await staff.waitForFunction(()=>document.querySelector('#guide-title')?.value==='Six-room restored preview' && !document.querySelector('#guide-title').disabled);
+await staff.reload();
+await staff.waitForFunction(()=>document.querySelector('#guide-title')?.value==='Six-room restored preview');
+const persisted=await(await api('/api/staff/drafts/'+copy.id,200,{cookie})).json();
+assert.equal(persisted.revision,2);
+await staff.locator('#guide-steps button').nth(3).click();
+await staff.waitForFunction(()=>document.querySelector('#scene-name')?.textContent==='Entrance' && !document.querySelector('#guide-viewer').hidden);
+await staff.screenshot({path:join(run,'staff-preview.png')});
+await api('/api/staff/shares/'+share.id,200,{method:'DELETE',cookie});
+for(const suffix of ['/catalog','/tours/'+apartment.id+'/manifest','/tours/'+apartment.id+'/images/entrance'])await api('/api/guest'+suffix,401,{cookie:guest});
+console.log('PASS six images, six original byte comparisons, two drafts, ten doorway directions, lost-response replay, room retry, staff restriction, private publication and revocation. Output:',run);
+}finally{await browser?.close();await mf.dispose();}
+

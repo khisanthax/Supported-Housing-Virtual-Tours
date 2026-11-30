@@ -12,7 +12,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import words from './phrase-words.mjs';
 import { emailPattern, firebaseRequest, firebaseUidPattern, verifyFirebaseToken } from './firebase-auth.mjs';
 import { hashStaffPassword, normalizeUsername, usernamePattern, validNewStaffPassword, verifyStaffPassword } from './staff-password.mjs';
-import { inspectJpeg, MAX_ROOMS } from '../dist/tour-package.js';
+import { inspectJpegBytes, MAX_ROOMS } from '../dist/tour-package.js';
 import { validateApartment } from '../dist/tour-data.js';
 import { visitorManifest } from '../dist/layout-state.js';
 import { publicationView } from '../dist/graph-tour.js';
@@ -301,7 +301,7 @@ async function route(request,env,privateStaffOnly,diag=null) {
   if (method==='GET' && /^\/offline\/(?:app\.webmanifest|sw\.js|offline(?:-store)?\.js|offline\.css|icon-(?:192|512)\.png|styles\.css|app\.js|tour-data\.js|room-grid\.js|builder-data\.js|graph-tour\.js|layout-state\.js|vendor\/marzipano\.js)?$/.test(path)) {
     return asset(path==='/offline/'?'/offline/index.html':path);
   }
-  if (method==='GET' && /^\/sharing\/(sharing\.css|guest\.js|staff-login\.js)$/.test(path)) return asset(path);
+  if (method==='GET' && /^\/sharing\/(sharing\.css|guest\.js|request-recovery\.js|staff-login\.js)$/.test(path)) return asset(path);
   if (method==='GET' && ['/sharing/diagnostics.js','/sharing/migration.js','/sharing/uploads.js','/sharing/uploads.css','/sharing/gallery.js','/sharing/qr.js','/sharing/sharing-gallery.css','/sharing/access-ui.js'].includes(path)) { await requireStaff(); return asset(path); }
   if (method==='GET' && (/^\/sharing\/(staff|worker-import)\.js$/.test(path) || path.startsWith('/staff/editor/'))) {
     await requireStaff();
@@ -408,6 +408,9 @@ async function route(request,env,privateStaffOnly,diag=null) {
       if(method==='GET'&&!effectivePermission(requestPrincipal,'apartment.private.view').allowed)for(const apartment of rule.apartments??[]){if(await one('SELECT 1 FROM versions WHERE apartment=? AND available<? AND NOT EXISTS(SELECT 1 FROM apartment_visibility WHERE apartment=?) LIMIT 1',apartment,draftOnly,apartment))fail(403,'Private published viewing is not permitted.');}
 
     }
+    const operation=request.headers.get('Idempotency-Key');
+    if(operation!==null && !idPattern.test(operation)) fail(400,'Invalid operation ID.');
+    const actor=account.username ?? ('session:'+hash(account.token));
     async function requireUploadQueue(apartment){if(!requestPrincipal||!idPattern.test(apartment??''))fail(403,'Authorized queued apartment required.');if(!await one("SELECT 1 FROM uploads_gallery,json_each(apartments) WHERE value=?",apartment))fail(403,'This apartment is no longer accepting uploads.');if(await one("SELECT 1 FROM apartment_visibility WHERE apartment=? AND state IN (2,3)",apartment))fail(403,'Apartment is unavailable.');}
     if(path==='/api/staff/uploads'){if(!requestPrincipal)fail(404,'Not found.');const input=method==='PATCH'?await json(request):{};return output(await uploadsApi({db,principal:requestPrincipal,username:account.username,sessionHash:staffTokenHash,method,input,list:async()=>visibleApartments(requestPrincipal,await uploadInventory()),fail}));}
     if(env.SCHEMA_REQUIRED&&['POST','PATCH','PUT','DELETE'].includes(method)){let schema;try{schema=await one('SELECT COUNT(*) n FROM app_migrations HAVING COUNT(*)=? AND MAX(version)=? AND MIN(version)=1',Number(env.SCHEMA_REQUIRED),Number(env.SCHEMA_REQUIRED));}catch{}if(!schema){const error=Error('Database upgrade is required before writing.');error.status=503;error.diagnosticCode='SCHEMA_UPGRADE_REQUIRED';throw error;}}
@@ -537,30 +540,47 @@ async function route(request,env,privateStaffOnly,diag=null) {
       if(url.searchParams.get('purpose')==='uploads')await requireUploadQueue(url.searchParams.get('apartment'));
       if (request.headers.get('Content-Type')!=='image/jpeg') fail(415,'Send one stitched JPEG.');
       const blob=await limitedBody(request,MAX_JPEG);
+      const bytes=await blob.arrayBuffer(), view=new Uint8Array(bytes);
       try {
         diag?.mark('validation',{bytes:blob.size});
-        const {width,height}=await inspectJpeg(blob);diag?.mark('validation',{bytes:blob.size,width,height});
+        const {width,height}=inspectJpegBytes(view);diag?.mark('validation',{bytes:blob.size,width,height});
         if (width>8192 || height>4096) fail(400,'JPEG dimensions exceed 8192 × 4096.');
-        const end=new Uint8Array(await blob.slice(-2).arrayBuffer());
+        const end=view.subarray(-2);
         if (end[0]!==255 || end[1]!==217) fail(400,'JPEG is truncated.');
       } catch (error) { fail(400,error.message); }
-      const photo=id();
+      const photo=operation ? createHmac('sha256',env.GUEST_CODE_KEY).update(JSON.stringify([actor,operation])).update(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).digest('hex').slice(0,32) : id();
+      const priorPhoto=operation && await one('SELECT ready FROM photos WHERE id=?',photo);
+      if(priorPhoto?.ready)return output({id:photo,bytes:blob.size},201);
+      if(!priorPhoto){
       try { await db.batch([
         stmt(`INSERT INTO photos(id,bytes) SELECT ?,? WHERE
           (SELECT COUNT(*) FROM photo_age WHERE created>=?)<800`,photo,blob.size,now-now%86400000),
         stmt('INSERT INTO photo_age SELECT ?,? WHERE EXISTS(SELECT 1 FROM photos WHERE id=?)',photo,now,photo)
       ]).then(([reservation])=>{ if (!reservation.meta.changes) fail(429,'Daily pilot upload limit reached. Retry after midnight UTC.'); }); }
-      catch(error) { if (error.message.includes('photo budget exceeded')) fail(507,'Private photo storage limit reached.'); throw error; }
+      catch(error) { if(operation && error.message.includes('UNIQUE'))fail(503,'Upload in progress. Retry shortly.'); if (error.message.includes('photo budget exceeded')) fail(507,'Private photo storage limit reached.'); throw error; }
+      }
       // Reservations count even if a write fails ambiguously, so parallel uploads cannot exceed the budget.
-      if(diag)await diag.time('storage',async()=>env.PHOTOS.put(photo,await blob.arrayBuffer()));else await env.PHOTOS.put(photo,await blob.arrayBuffer());
-      await run('UPDATE photos SET ready=1 WHERE id=? AND ready=0',photo);
-      if(requestPrincipal)await run('INSERT INTO photo_ownership(photo,username) VALUES(?,?)',photo,account.username);
+      if(diag)await diag.time('storage',async()=>env.PHOTOS.put(photo,bytes));else await env.PHOTOS.put(photo,bytes);
+      await db.batch([stmt('UPDATE photos SET ready=1 WHERE id=? AND ready=0',photo),
+        ...(requestPrincipal?[stmt('INSERT OR IGNORE INTO photo_ownership(photo,username) VALUES(?,?)',photo,account.username)]:[])]);
       return output({id:photo,bytes:blob.size},201);
     }
     if (method==='POST' && path==='/api/staff/apartments') {
       const {tour,photos,replacement,expectedVersion,purpose,importKey}=await json(request);
+      if(operation && importKey!==undefined)fail(400,'Use one retry identifier per operation.');
       if(importKey!==undefined){if(purpose!=='import'||replacement||!idPattern.test(importKey))fail(400,'Invalid migration retry key.');const receipt=await one('SELECT apartment FROM migration_receipts WHERE username=? AND request_key=?',account.username,importKey);if(receipt){if(!authorize(requestPrincipal,'apartment.view',{id:receipt.apartment}).allowed)fail(403,'Previous import is outside current scope.');if(await one('SELECT 1 FROM apartment_visibility WHERE apartment=? AND state IN (2,3)',receipt.apartment))fail(409,'Previous import is archived or removed. Review the catalog before importing again.');const previous=await current(receipt.apartment);if(!previous)fail(409,'Previous import no longer exists.');return output({id:receipt.apartment,version:previous.seq,replayed:true},201);}}
       if(diag&&purpose==='import')diag.category='migration';
+      async function replayDraft(){
+        if(!operation)return null;
+        const receipt=await one('SELECT r.apartment,r.revision,v.manifest,v.photos FROM draft_receipts r JOIN versions v ON v.apartment=r.apartment AND v.seq=r.revision WHERE actor=? AND operation=?',actor,operation);
+        if(!receipt)return null;
+        if((replacement && replacement!==receipt.apartment)||receipt.revision!==(replacement?expectedVersion+1:1)||receipt.manifest!==JSON.stringify(tour)||receipt.photos!==JSON.stringify(photos))fail(409,'This save identifier belongs to another edit.');
+        if(requestPrincipal && !authorize(requestPrincipal,'apartment.view',{id:receipt.apartment}).allowed)fail(403,'Apartment access changed.');
+        if(purpose==='uploads')await requireUploadQueue(receipt.apartment);
+        if(await one('SELECT 1 FROM apartment_visibility WHERE apartment=? AND state IN (2,3)',receipt.apartment))fail(409,'Apartment is unavailable.');
+        return output({id:receipt.apartment,version:receipt.revision,available:draftOnly,replayed:true},201);
+      }
+      const replay=await replayDraft();if(replay)return replay;
       let uploadedCount;
       if(purpose==='uploads'){await requireUploadQueue(replacement);const previous=await current(replacement);if(!previous||previous.seq!==expectedVersion)fail(409,'Apartment changed. Reload before uploading again.');try{uploadedCount=assertAdditiveUpload(JSON.parse(previous.manifest),JSON.parse(previous.photos),tour,photos);}catch(error){fail(400,error.message);}}
       try { validateApartment(tour,{draft:true}); } catch (error) { fail(400,error.message); }
@@ -591,9 +611,9 @@ async function route(request,env,privateStaffOnly,diag=null) {
           AND COALESCE((SELECT MAX(seq) FROM versions WHERE apartment=?),0)=?
           AND (SELECT COUNT(*) FROM photos WHERE ready=1 AND id IN (${ids.map(()=>'?').join(',')||'NULL'}))=?`,
           apartment,seq,tour.title,JSON.stringify(tour),JSON.stringify(photos),available,apartment,...(purpose==='uploads'?[apartment]:[]),apartment,prior,...ids,ids.length);
-        const saved=importKey?(await db.batch([statement,stmt('INSERT INTO migration_receipts SELECT ?,?,?,? WHERE changes()=1',account.username,importKey,apartment,now)]))[0]:await statement.run();
-        if (!saved.meta.changes) fail(409,'Apartment or uploads changed. Reload and try again.');
-      } catch(error) { if (error.message.includes('UNIQUE')) fail(409,'This apartment changed. Refresh and try again.'); throw error; }
+        const saved=operation ? (await db.batch([statement,stmt('INSERT INTO draft_receipts SELECT ?,?,?,? WHERE changes()=1',actor,operation,apartment,seq)]))[0] : importKey?(await db.batch([statement,stmt('INSERT INTO migration_receipts SELECT ?,?,?,? WHERE changes()=1',account.username,importKey,apartment,now)]))[0]:await statement.run();
+        if (!saved.meta.changes) {const previous=await replayDraft();if(previous)return previous;fail(409,'Apartment or uploads changed. Review your edits before reloading.');}
+      } catch(error) { if (error.message.includes('UNIQUE')) {const previous=await replayDraft();if(previous)return previous;fail(409,'This apartment changed. Review your edits before reloading.');} throw error; }
       if(requestPrincipal?.role==='staff'&&!replacement&&requestPrincipal.scope.mode==='selected')await run(`UPDATE uac_policy SET value=json_insert(value,'$.scope.apartments[#]',?),revision=revision+1,changed_by=?,changed_at=? WHERE key=? AND json_extract(value,'$.scope.mode')='selected'`,apartment,account.username,now,'user:'+account.username);
       return output({id:apartment,version:seq,available,...(uploadedCount?{uploadedCount}: {})},201);
     }

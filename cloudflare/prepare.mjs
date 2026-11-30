@@ -68,7 +68,7 @@ await put('staff/editor/tour-editor.js',"import { importBatch } from './batch-dr
   .replace('Saved on this device.','Saved to the cloud.')
   .replace('Draft saved on this device. Export a backup to move or keep a copy.','Cloud draft saved. Return to the staff catalog to publish.')
   .replace('Backup imported and saved on this device.','Backup imported and saved as a cloud draft.'));
-for (const name of ['staff.html','staff-login.html','guest.html','staff.js','staff-login.js','guest.js','sharing.css']) {
+for (const name of ['request-recovery.js','staff.html','staff-login.html','guest.html','staff.js','staff-login.js','guest.js','sharing.css']) {
   let content = await readFile(new URL('sharing/'+name,root),'utf8');
   if (name === 'staff-login.html') content = content
     .replace('<label>Staff passphrase', '<label id="username-field" hidden>Username<input name="username" maxlength="64" autocomplete="username" disabled></label><label id="password-field">Staff passphrase')
