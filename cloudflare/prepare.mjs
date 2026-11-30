@@ -146,7 +146,7 @@ $('create').onclick`)
       .replace("$('choices').replaceChildren(...data.apartments.map", "$('choices').replaceChildren(...data.apartments.filter(a=>a.published).map")
       .replace("$('create').onclick", `$('cleanup').onclick=()=>operate(async()=>{
     if(!confirm('Remove old revisions and unused JPEGs? Export any backups you want to keep first.')) return;
-    const result=await api('cleanup','POST');
+    const result=await api('cleanup','POST',{});
     say('Cleaned up '+result.versions+' old revisions and '+result.photos+' unused JPEGs.');
   });
   $('create').onclick`)

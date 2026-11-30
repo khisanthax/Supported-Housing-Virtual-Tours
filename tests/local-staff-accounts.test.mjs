@@ -485,3 +485,28 @@ test('UAC staff activity logging excludes passwords and cookies and preserves an
  const response=await request('/api/staff/apartments',{cookie,method:'POST',body:{tour:blankApartment(),photos:{}}});assert.equal(response.status,201);const created=await response.json();assert.ok(database.prepare('SELECT * FROM activity_history WHERE action=? AND resource=?').get('apartment.save',created.id));const audit=JSON.stringify(database.prepare('SELECT * FROM activity_history').all());assert.ok(!audit.includes(adminPassword)&&!audit.includes(cookie));assert.ok(database.prepare('SELECT last_login FROM staff_login_history WHERE username=?').get('admin'));
  assert.equal((await request('/api/staff/me',{cookie})).status,200);assert.equal((await request('/client')).status,404);assert.equal((await request('/api/public/apartments')).status,404);assert.equal((await request('/staff/uac',{cookie:''})).status,401);
 });
+
+test('authorized Gallery cleanup retains live and archived photos, tombstones and young uploads',async t=>{
+ const {database,env,request,signIn}=await fixture(t,{uac:true});
+ database.prepare('INSERT INTO staff_accounts(username,password_verifier,role) VALUES(?,?,?)').run('owner',hashStaffPassword(adminPassword),'administrator');
+ const cookie=session(await signIn('owner',adminPassword));
+ const day=86400000,now=Date.now(),removed=[];
+ env.PHOTOS={delete:async id=>removed.push(id)};
+ for(const [id,age] of [['fresh',0],['orphan',2],['live',2],['archived',2],['old',2]]){
+   database.prepare('INSERT INTO photos VALUES(?,10,1)').run(id);
+   database.prepare('INSERT INTO photo_age VALUES(?,?)').run(id,now-age*day);
+ }
+ for(const [apt,photo,state] of [['a','live',0],['b','archived',3],['c','old',2]]){
+   database.prepare('INSERT INTO versions VALUES(?,1,?, ?,?,0)').run(apt,'Test','{}',JSON.stringify({room:photo}));
+   if(state)database.prepare('INSERT INTO apartment_visibility VALUES(?,?)').run(apt,state);
+ }
+ const cleanup=async()=>{const r=await request('/api/staff/cleanup',{method:'POST',cookie});assert.equal(r.status,200);return r.json();};
+ assert.deepEqual(await cleanup(),{versions:1,photos:2});
+ assert.deepEqual(removed.sort(),['old','orphan']);
+ assert.equal(database.prepare("SELECT state FROM apartment_visibility WHERE apartment='c'").get().state,2);
+ assert.deepEqual(await cleanup(),{versions:0,photos:0});
+ t.mock.timers.setTime(now+day+1);
+ const freshCookie=session(await signIn('owner',adminPassword));
+ assert.equal((await request('/api/staff/cleanup',{method:'POST',cookie:freshCookie})).status,200);
+ assert.deepEqual(removed,['old','orphan','fresh']);
+});

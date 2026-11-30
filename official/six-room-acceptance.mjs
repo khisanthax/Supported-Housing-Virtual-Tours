@@ -30,7 +30,9 @@ for(const [i,name] of names.entries()){
   const row=JSON.parse(new TextDecoder().decode(files['README.json'])).images[i];
   assert.equal(row.name,file);assert.equal(row.bytes,image.size);
   assert.equal(createHash('sha256').update(files[file]).digest('hex'),row.sha256);
-  images.set(id,image);
+  // A private source comment exercises the full backup and guest delivery paths.
+  const label=Buffer.from('synthetic-private-camera-note');
+  images.set(id,id==='entrance'?new Blob([image.slice(0,2),Uint8Array.of(255,254,0,label.length+2),label,image.slice(2)],{type:'image/jpeg'}):image);
   tour.rooms.push({id,name,image:'images/'+id+'.jpg',initialView:{yaw:0,pitch:0,fov:1.45},links:[]});
 }
 // Door centers in the 400 x 200 inspection sheet, measured per panorama.
@@ -102,6 +104,11 @@ const unlocked=await api('/api/guest/unlock',200,{method:'POST',body:{token:new 
 const guest=unlocked.headers.get('set-cookie').split(';')[0];
 assert.deepEqual((await(await api('/api/guest/catalog',200,{cookie:guest})).json()).map(x=>x.id),[apartment.id]);
 await api(path,401,{cookie:guest});
+for(const route of ['thumbnail','images/entrance']){
+ const bytes=Buffer.from(await(await api('/api/guest/tours/'+apartment.id+'/'+route,200,{cookie:guest})).arrayBuffer());
+ assert.equal(bytes.includes(Buffer.from('synthetic-private-camera-note')),false);
+ assert.deepEqual(await inspectJpeg(new Blob([bytes])),{width:1774,height:887});
+}
 await api('/api/guest/tours/'+copy.id+'/images/entrance',404,{cookie:guest});
 await api('/api/staff/apartments',409,{...save,body:{...save.body,tour:{...tour,title:'Changed retry payload'}}});
 browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
@@ -152,6 +159,12 @@ await staff.route('**/*',async route=>{
  if(r.method()==='POST'&&r.url().endsWith('/api/staff/apartments')&&reply.ok&&lostReplies>0){lostReplies--;return route.fulfill({status:503,body:'connection interrupted after commit'});}
  return route.fulfill({status:reply.status,headers:Object.fromEntries(reply.headers),body});
 });
+await staff.goto(origin+'/staff');
+await staff.locator('details:has(#cleanup) > summary').click();
+staff.once('dialog',dialog=>dialog.accept());
+const cleanup=staff.waitForResponse(r=>r.url().endsWith('/api/staff/cleanup'));
+await staff.locator('#cleanup').click();
+assert.equal((await cleanup).status(),200);
 await staff.goto(origin+'/staff/editor/?apartment='+copy.id);
 const title=staff.locator('#guide-title');
 await staff.waitForFunction(()=>document.querySelector('#guide-title')?.value==='Six-room sample apartment');
@@ -181,7 +194,10 @@ await api('/api/staff/drafts/'+own.id,200,{cookie:editorCookie});
 await api('/api/staff/drafts/'+apartment.id,403,{cookie:editorCookie});
 await api('/api/staff/shares/'+share.id,200,{method:'DELETE',cookie});
 for(const suffix of ['/catalog','/tours/'+apartment.id+'/manifest','/tours/'+apartment.id+'/images/entrance'])await api('/api/guest'+suffix,401,{cookie:guest});
-await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+if(new URL(page.url()).pathname!=='/guest'){
+ try{await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));}
+ catch(error){if(!error.message.includes('Execution context was destroyed'))throw error;}
+}
 await page.waitForURL(origin+'/guest');
 await page.unrouteAll({behavior:'wait'});await staff.unrouteAll({behavior:'wait'});
 await browser.close();browser=undefined;

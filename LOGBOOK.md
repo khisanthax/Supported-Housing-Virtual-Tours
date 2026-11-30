@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-11-30 — Guest photo privacy and Gallery cleanup (PR #55 follow-up to #54)
+
+The private KV original and backup paths still preserve original bytes. cloudflare/guest-jpeg.mjs builds guest thumbnails and panoramas on authenticated reads, including for existing records. It strips JPEG application data and comments between scans, removes trailing data, and keeps decoding tables, compressed scans and safe display hints. Unsupported formats fail closed. Removing a custom color profile can change color; GPano tags and embedded thumbnails are removed. Staff source images, device copies and backups can retain GPS. No in-place rewrite or Help Hub integration. BACKUPS.md and official/PILOT.md explain staff handling, retention and approval.
+
+Gallery supplied JSON headers but no JSON document; UAC parsed the body before permission evaluation. The Gallery now sends an empty object and the server treats cleanup as an operation without input. Its global permission gate and existing retention SQL remain in force. Added staff/guest and cleanup tests plus six-room browser coverage. All 109 regression tests passed. An actual synthetic GPS/author-tagged progressive JPEG decoded to identical pixels after cleaning. A prior fflate 0.8.2 six-room encrypted file restored all original bytes with the c8fc1bf update. Official browser installation/restore and Local Only acceptance passed. Next: record hosted results and complete final browser verification.
+
 ## 2026-11-30 — Backup reader advisory (PRs #52, #54 and #55)
 
 Reviewed the installation, hosted recovery and privacy findings. The vendored browser reader calls unzipSync before backup authentication, so CVE-2026-45820 applies. Rebuilt dist/vendor/backup-crypto.js with the fixed fflate 0.8.3 release, the same AES wrapper and pinned build tool; recorded the registry integrity and bundle hash in BACKUP-LIBRARIES.md. All three encrypted backup test groups passed, including incorrect passwords, damaged files and interrupted export. No template update. Next: protect guest image delivery and fix Gallery cleanup.

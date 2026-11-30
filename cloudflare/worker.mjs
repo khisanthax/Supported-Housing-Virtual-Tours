@@ -1,3 +1,4 @@
+import {guestJpeg} from './guest-jpeg.mjs';
 import {release} from './release.mjs';
 import {officialRequest} from './official-installation.mjs';
 import {createDiagnostic,storeDiagnostic,diagnosticQuery,validateClientEvents,newTrace,tracePattern} from './diagnostics.mjs';
@@ -402,7 +403,7 @@ async function route(request,env,privateStaffOnly,diag=null) {
     if(env.TOUR_UAC==='1'){
       if(!passwordAccounts)fail(503,'UAC requires independent staff accounts.');
       requestPrincipal=await createPolicyStore(db).principal(account);
-      let input=['POST','PATCH','PUT'].includes(method)&&!['/api/staff/photos','/api/staff/sign-out'].includes(path)?await json(request.clone()):{};
+      let input=['POST','PATCH','PUT'].includes(method)&&!['/api/staff/photos','/api/staff/sign-out','/api/staff/cleanup'].includes(path)?await json(request.clone()):{};
       if(path==='/api/staff/photos'&&url.searchParams.get('purpose')==='uploads')input={purpose:'uploads',apartment:url.searchParams.get('apartment')};
       const rule=await enforceStaffRequest(requestPrincipal,method,path,input,async share=>(await all('SELECT apartment FROM permissions WHERE share=?',share)).map(r=>r.apartment));
       if(method==='GET'&&!effectivePermission(requestPrincipal,'apartment.private.view').allowed)for(const apartment of rule.apartments??[]){if(await one('SELECT 1 FROM versions WHERE apartment=? AND available<? AND NOT EXISTS(SELECT 1 FROM apartment_visibility WHERE apartment=?) LIMIT 1',apartment,draftOnly,apartment))fail(403,'Private published viewing is not permitted.');}
@@ -801,7 +802,12 @@ export async function tourAsset(version,room,env,guest=false,diag=null) {
   if(guest&&!publicationView(JSON.parse(version.manifest)).rooms.some(r=>r.id===room))fail(404,'Viewpoint is excluded.');
   const photos=JSON.parse(version.photos);
   if (!Object.hasOwn(photos,room)) fail(404,'Photo not found.');
-  const work=()=>env.PHOTOS.get(photos[room],{type:'stream',cacheTtl:30});const value=await(diag?diag.time('storage',work):work());
+  const work=()=>env.PHOTOS.get(photos[room],{type:guest?'arrayBuffer':'stream',cacheTtl:30});const value=await(diag?diag.time('storage',work):work());
   if (!value) return output({error:'Photo is still preparing. Retry shortly.'},503,{'Retry-After':'30'});
-  return new Response(value,{headers:{...headers,'Content-Type':'image/jpeg'}});
+  let body=value;
+  if(guest){
+    try{body=guestJpeg(new Uint8Array(value));}
+    catch{fail(422,'This photo cannot be prepared for guest viewing. Ask staff to replace it.');}
+  }
+  return new Response(body,{headers:{...headers,'Content-Type':'image/jpeg'}});
 }

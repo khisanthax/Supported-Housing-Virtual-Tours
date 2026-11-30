@@ -1,5 +1,7 @@
 # Encrypted apartment backups
 
+**Photo privacy.** A backup keeps the exact photo you put in. It can include where and when the photo was taken. Keep backups private. Cloud guest views use a separate copy without camera tags. A backup restore keeps the source photo and the room links. Gallery cleanup cannot erase backup files you already saved.
+
 In the Gallery, open **Manage apartment → Export .shtour**, or choose **Export Backup** in the editor. Enter and confirm a unique backup password of at least 12 characters. **Encrypt and Download** creates a named, dated `.shtour.zip`. Store the file in agency-approved backup storage, rename it with an apartment reference/date if appropriate, and keep the password separately in approved secure storage. The app cannot recover a lost password. Do not reuse staff login passwords or guest phrases.
 
 To restore, open **Backups and storage**, select the ZIP, and leave **Import as → New apartment** selected. Enter its backup password when asked. The app authenticates/decrypts and validates the complete tour locally before uploading its photographs through existing authenticated APIs. A new restore is a private draft. Verify every viewpoint, name and doorway, export a fresh backup, and publish only with the required approval. Restoring over an existing apartment requires explicit confirmation and the current cloud revision; existing guest publication remains unchanged until explicit publication. The editor's Import Backup also confirms replacement of its current private draft.
