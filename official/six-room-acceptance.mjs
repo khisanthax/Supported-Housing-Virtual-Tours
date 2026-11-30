@@ -73,7 +73,8 @@ await api('/api/official/enroll',200,{method:'POST',body:{code:key,username:'own
 const login=async username=>(await api('/api/staff/sign-in',200,{method:'POST',body:{username,password}})).headers.get('set-cookie').split(';')[0];
 const cookie=await login('owner');
 await api('/api/staff/accounts',201,{method:'POST',cookie,body:{username:'tester',password,role:'editor'}});
-await api('/api/staff/accounts',403,{cookie:await login('tester')});
+const editorCookie=await login('tester');
+await api('/api/staff/accounts',403,{cookie:editorCookie});
 const photos={};
 for(const [id,body] of images){
   const args={method:'POST',cookie,body,operation:randomUUID().replaceAll('-','')};
@@ -170,6 +171,14 @@ await title.fill('Pending conflicting edit');await title.press('Tab');
 await staff.getByRole('button',{name:'Back up unsaved edit'}).waitFor();
 assert.equal((await(await api('/api/staff/drafts/'+copy.id,200,{cookie})).json()).tour.title,newer.title);
 await staff.getByRole('button',{name:'Open latest draft'}).waitFor();
+// A scoped creator must retain access even if the create response was lost.
+const policy={overrides:{'apartment.create':'allow','apartment.edit':'allow'},scope:{mode:'selected',apartments:[copy.id]}};
+await db.prepare('INSERT INTO uac_policy(key,value,changed_by,changed_at) VALUES(?,?,?,?)').bind('user:tester',JSON.stringify(policy),'owner',Date.now()).run();
+const scoped={method:'POST',cookie:editorCookie,operation:randomUUID().replaceAll('-',''),body:{tour,photos:restoredPhotos,draft:true}};
+const own=await(await api('/api/staff/apartments',201,scoped)).json();
+assert.equal((await(await api('/api/staff/apartments',201,scoped)).json()).id,own.id);
+await api('/api/staff/drafts/'+own.id,200,{cookie:editorCookie});
+await api('/api/staff/drafts/'+apartment.id,403,{cookie:editorCookie});
 await api('/api/staff/shares/'+share.id,200,{method:'DELETE',cookie});
 for(const suffix of ['/catalog','/tours/'+apartment.id+'/manifest','/tours/'+apartment.id+'/images/entrance'])await api('/api/guest'+suffix,401,{cookie:guest});
 await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));

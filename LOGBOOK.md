@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 - Scoped staff creation and response-loss replay
+
+PR #54, following aa5464e. Grouped the draft revision, idempotency receipt and selected-apartment permission grant into one D1 transaction in cloudflare/worker.mjs. Extended official/six-room-acceptance.mjs to create a private draft as a scoped Staff Editor, replay the same create and read it back. The scoped editor could reopen the new draft and was denied the separate out-of-scope apartment. The final six-room run passed all earlier guest, recovery, clickable navigation and byte checks again. No additional image or navigation defects observed. The latest retained private evidence directory is acceptance-LQt0fh. Ready for owner review; no public template, deployment or merge.
+
 ## 2026-11-30 - Final six-room acceptance for owner review
 
 Draft PR #54 targets the unmerged installation PR #52. Prior commits c07e58b, 6a61adc and 06f581a. The final local acceptance uses original JPEG bytes from the authorized Drive ZIP. Chromium panned to each visible hotspot and clicked all ten arrows. The guest catalog recovered after two failures. The tour retained Entrance during a failed transition. Revocation redirected the open viewer and denied subsequent image access. An unshared restored copy was inaccessible. Both post-commit response loss and a competing staff revision were tested in the guided editor. Retrying the same save added exactly one revision, and a stale editor offered encrypted backup while preserving the newer revision. Every restored photo was uploaded from the decrypted archive and compared against private storage. The independent installations, encrypted archive, pole inspection, screenshots and test logs are retained outside Git.

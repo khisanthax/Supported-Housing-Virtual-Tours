@@ -611,10 +611,14 @@ async function route(request,env,privateStaffOnly,diag=null) {
           AND COALESCE((SELECT MAX(seq) FROM versions WHERE apartment=?),0)=?
           AND (SELECT COUNT(*) FROM photos WHERE ready=1 AND id IN (${ids.map(()=>'?').join(',')||'NULL'}))=?`,
           apartment,seq,tour.title,JSON.stringify(tour),JSON.stringify(photos),available,apartment,...(purpose==='uploads'?[apartment]:[]),apartment,prior,...ids,ids.length);
-        const saved=operation ? (await db.batch([statement,stmt('INSERT INTO draft_receipts SELECT ?,?,?,? WHERE changes()=1',actor,operation,apartment,seq)]))[0] : importKey?(await db.batch([statement,stmt('INSERT INTO migration_receipts SELECT ?,?,?,? WHERE changes()=1',account.username,importKey,apartment,now)]))[0]:await statement.run();
+        const writes=[statement];
+        if(operation)writes.push(stmt('INSERT INTO draft_receipts SELECT ?,?,?,? WHERE changes()=1',actor,operation,apartment,seq));
+        else if(importKey)writes.push(stmt('INSERT INTO migration_receipts SELECT ?,?,?,? WHERE changes()=1',account.username,importKey,apartment,now));
+        if(requestPrincipal?.role==='staff'&&!replacement&&requestPrincipal.scope.mode==='selected')writes.push(stmt(`UPDATE uac_policy SET value=json_insert(value,'$.scope.apartments[#]',?),revision=revision+1,changed_by=?,changed_at=? WHERE changes()=1 AND key=? AND json_extract(value,'$.scope.mode')='selected'`,apartment,account.username,now,'user:'+account.username));
+        const saved=writes.length===1?await statement.run():(await db.batch(writes))[0];
         if (!saved.meta.changes) {const previous=await replayDraft();if(previous)return previous;fail(409,'Apartment or uploads changed. Review your edits before reloading.');}
       } catch(error) { if (error.message.includes('UNIQUE')) {const previous=await replayDraft();if(previous)return previous;fail(409,'This apartment changed. Review your edits before reloading.');} throw error; }
-      if(requestPrincipal?.role==='staff'&&!replacement&&requestPrincipal.scope.mode==='selected')await run(`UPDATE uac_policy SET value=json_insert(value,'$.scope.apartments[#]',?),revision=revision+1,changed_by=?,changed_at=? WHERE key=? AND json_extract(value,'$.scope.mode')='selected'`,apartment,account.username,now,'user:'+account.username);
+
       return output({id:apartment,version:seq,available,...(uploadedCount?{uploadedCount}: {})},201);
     }
     const staffTour=/^\/api\/staff\/tours\/([a-f0-9]{32})\/(manifest|thumbnail|images\/([a-z0-9-]+))$/.exec(path);
