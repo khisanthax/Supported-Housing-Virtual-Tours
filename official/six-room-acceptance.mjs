@@ -53,13 +53,13 @@ for(const [id,img] of images)assert.deepEqual(await img.arrayBuffer(),await rest
 const bundle=join(run,'bundle');
 execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','deploy','--dry-run','--config','wrangler.jsonc','--outdir',bundle],{cwd:root,windowsHide:true,stdio:'pipe',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
 const key=randomBytes(32).toString('hex');
-const mf=new Miniflare(convertV4MiniflareOptions({d1Persist:join(run,'d1'),kvPersist:join(run,'kv'),durableObjectsPersist:join(run,'do'),workers:[{name:'six',modules:true,script:await readFile(join(bundle,'worker.js'),'utf8'),compatibilityDate:cfg.compatibility_date,compatibilityFlags:cfg.compatibility_flags,bindings:{...cfg.vars,LT360_INSTALL_KEY:key},d1Databases:{DB:cfg.d1_databases[0].database_id},kvNamespaces:{PHOTOS:cfg.kv_namespaces[0].id},durableObjects:{STAFF_LOGIN:{className:'StaffLogin',useSQLite:true}},serviceBindings:{ASSETS:async req=>{
+const config=convertV4MiniflareOptions({resourcePersistencePath:join(run,'private-state'),workers:[{name:'six',modules:true,script:await readFile(join(bundle,'worker.js'),'utf8'),compatibilityDate:cfg.compatibility_date,compatibilityFlags:cfg.compatibility_flags,bindings:{...cfg.vars,LT360_INSTALL_KEY:key},d1Databases:{DB:cfg.d1_databases[0].database_id},kvNamespaces:{PHOTOS:cfg.kv_namespaces[0].id},durableObjects:{STAFF_LOGIN:{className:'StaffLogin',useSQLite:true}},serviceBindings:{ASSETS:async req=>{
   const file=resolve(assets,'.'+new URL(req.url).pathname);
   if(!file.startsWith(assets+sep))return new Response(null,{status:404});
   const mime={'.js':'text/javascript','.css':'text/css','.jpg':'image/jpeg','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
   try{return new Response(await readFile(file),{headers:{'Content-Type':mime[extname(file)]||'text/html'}});}catch{return new Response(null,{status:404});}
-}}}]}));
-let browser;
+}}}]});
+let mf=new Miniflare(config),browser;
 try{
 const db=await mf.getD1Database('DB');
 for(const file of (await readdir(join(root,'official/migrations'))).sort())await db.exec((await readFile(join(root,'official/migrations',file),'utf8')).replace(/^\s*--.*$/gm,'').replace(/\r?\n/g,' '));
@@ -183,5 +183,14 @@ await api('/api/staff/shares/'+share.id,200,{method:'DELETE',cookie});
 for(const suffix of ['/catalog','/tours/'+apartment.id+'/manifest','/tours/'+apartment.id+'/images/entrance'])await api('/api/guest'+suffix,401,{cookie:guest});
 await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
 await page.waitForURL(origin+'/guest');
+await page.unrouteAll({behavior:'wait'});await staff.unrouteAll({behavior:'wait'});
+await browser.close();browser=undefined;
+await mf.dispose();mf=new Miniflare(config);
+const fresh=await login('owner');
+assert.deepEqual((await(await api(path,200,{cookie:fresh})).json()).tour,tour);
+for(const [id,original] of images){
+ const persistedImage=await api('/api/staff/tours/'+apartment.id+'/images/'+id+'?version=1',200,{cookie:fresh});
+ assert.deepEqual(Buffer.from(await persistedImage.arrayBuffer()),Buffer.from(await original.arrayBuffer()));
+}
 console.log('PASS six images, six original byte comparisons, two drafts, ten doorway directions, lost-response replay, room retry, staff restriction, private publication and revocation. Output:',run);
 }finally{await browser?.close();await mf.dispose();}

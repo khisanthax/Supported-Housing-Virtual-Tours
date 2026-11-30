@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 - Retained installation and process-restart verification
+
+PR #54, following 443ea66. Corrected the six-room test harness to use Miniflare's supported resourcePersistencePath. Earlier runs verified browser reload and produced retained backup files; their emulator configuration did not retain the installation after shutdown. Closed browser routes before restarting the runtime to eliminate a race with the guest authorization poll. Final acceptance-H1YKAL run passed. A newly started workerd reopened the saved D1/KV/DO state, accepted a fresh Administrator login, returned the same six-room manifest and returned each of the six original JPEGs byte for byte. The final output contains private-state, the encrypted backup, its synthetic-only local password, and guest and staff screenshots. No app behavior change since 443ea66. Next step is owner review of this branch and a separate decision on hosted installation rehearsal.
+
 ## 2026-11-30 - Scoped staff creation and response-loss replay
 
 PR #54, following aa5464e. Grouped the draft revision, idempotency receipt and selected-apartment permission grant into one D1 transaction in cloudflare/worker.mjs. Extended official/six-room-acceptance.mjs to create a private draft as a scoped Staff Editor, replay the same create and read it back. The scoped editor could reopen the new draft and was denied the separate out-of-scope apartment. The final six-room run passed all earlier guest, recovery, clickable navigation and byte checks again. No additional image or navigation defects observed. The latest retained private evidence directory is acceptance-LQt0fh. Ready for owner review; no public template, deployment or merge.
