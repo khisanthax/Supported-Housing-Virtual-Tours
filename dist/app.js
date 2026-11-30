@@ -5,7 +5,20 @@ const offline = document.body.dataset.offline === 'true';
 const localOnly=document.body.dataset.edition==='local';
 const guestTour = guest ? '/api/guest/tours/' + location.pathname.split('/').at(-1) : null;
 const state = { data: null, viewer: null, scene: null, room: null, request: 0, overrides: new Map(), busy: false };
-let editor;
+let editor, guestImageUrl, reconnectGuest;
+if (guest) window.addEventListener('online',()=>{const retry=reconnectGuest;reconnectGuest=null;retry?.();});
+function guestFailure(error, retry) {
+  if ([401,403,404].includes(error.status)) { location.replace('/guest'); return; }
+  report('This room could not load. Check your connection and try again.');
+  const button = document.createElement('button');
+  reconnectGuest=error.temporary && !error.retryAfter ? retry : null;
+  button.textContent = 'Try again'; button.onclick = ()=>{reconnectGuest=null;retry();};
+  $('error').append(' ',button);
+}
+async function guestRead(url, read) {
+  const {recoverRequest} = await import('/sharing/request-recovery.js');
+  return recoverRequest(url, {}, read);
+}
 let imageUrls = new Map();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function report(message) { $('error').textContent = message; $('error').hidden = false; $('loading').hidden = true;if($('guide-status'))$('guide-status').textContent=message; }
@@ -77,14 +90,20 @@ function drawDoors(scene,room){
 }
 async function openRoom(id, { focus = false, force = false, position } = {}) {
   const room = state.data.rooms.find((r) => r.id === id);
-  if (!room || (room === state.room && !force)) return;
+  if (!room) return;
+  if (guest) reconnectGuest=null;
+  if (room === state.room && !force) {
+    if (guest) {++state.request;state.busy=false;$('loading').hidden=true;$('error').hidden=true;}
+    return;
+  }
   const request = ++state.request;
   state.busy = true;
   $('error').hidden = true; $('loading').hidden = false;
-  let nextScene;
+  let nextScene, pendingUrl;
   try {
     if(localOnly&&!imageUrls.has(id))throw Error('This local stitch is missing. Restore it from an encrypted backup.');
-    const image = await prepareImage(guest ? `${guestTour}/images/${id}` : state.overrides.get(id) || imageUrls.get(id)?.url || room.image);
+    if (guest) pendingUrl = URL.createObjectURL(await guestRead(`${guestTour}/images/${id}`, r=>r.blob()));
+    const image = await prepareImage(guest ? pendingUrl : state.overrides.get(id) || imageUrls.get(id)?.url || room.image);
     if (request !== state.request) return;
     const M = window.Marzipano;
     const limiter = M.RectilinearView.limit.traditional(image.width / 4, 110 * Math.PI / 180, 120 * Math.PI / 180);
@@ -97,15 +116,17 @@ async function openRoom(id, { focus = false, force = false, position } = {}) {
     const oldScene = state.scene;
     state.scene = nextScene; state.room = room;
     if (oldScene) state.viewer.destroyScene(oldScene);
+    if (guest) {if (guestImageUrl) URL.revokeObjectURL(guestImageUrl);guestImageUrl=pendingUrl;pendingUrl=null;}
     view.addEventListener('change', updateCoordinates);
     updateUI(room);
-    if(localOnly){const p=new URLSearchParams(location.hash.slice(1));p.set('room',room.id);history.replaceState(null,'','#'+p);}else history.replaceState(null, '', `#${room.id}`);
+    if(localOnly){const p=new URLSearchParams(location.hash.slice(1));p.set('room',room.id);history.replaceState(null,'','#'+p);}else if(guest && oldScene && location.hash!==`#${room.id}`) history.pushState(null,'',`#${room.id}`);else history.replaceState(null, '', `#${room.id}`);
     if (focus) $('pano').focus({ preventScroll: true });
     $('loading').hidden = true;
   } catch (error) {
     if (nextScene && nextScene !== state.scene) state.viewer.destroyScene(nextScene);
-    if (request === state.request) report(error.message || 'Unable to open this room.');
-  } finally { if (request === state.request) state.busy = false; }
+    if (guest && request === state.request) guestFailure(error,()=>openRoom(id,{focus,force:true,position}));
+    else if (request === state.request) report(error.message || 'Unable to open this room.');
+  } finally { if (pendingUrl) URL.revokeObjectURL(pendingUrl); if (request === state.request) state.busy = false; }
 }
 function zoom(factor) {
   if (!state.scene) return;
@@ -237,10 +258,16 @@ async function init() {
       });
       return;
     }
-    const response = await fetch(guest ? guestTour + '/manifest' : 'data/apartment.json');
-    if (guest && !response.ok) { location.replace('/guest'); return; }
-    if (!response.ok) throw new Error('Apartment data is unavailable. Serve this folder over HTTP, rather than opening the HTML file directly.');
-    const sample = validateApartment(await response.json());
+    let manifest;
+    if (guest) {
+      try {manifest=await guestRead(guestTour+'/manifest');}
+      catch(error){guestFailure(error,()=>location.reload());return;}
+    } else {
+      const response=await fetch('data/apartment.json');
+      if (!response.ok) throw Error('Apartment data is unavailable.');
+      manifest=await response.json();
+    }
+    const sample=validateApartment(manifest);
     if (!guest) {
       const { createTourEditor } = await import('./tour-editor.js');
       editor = createTourEditor({

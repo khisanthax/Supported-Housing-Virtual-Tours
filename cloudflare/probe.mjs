@@ -42,7 +42,7 @@ const a=await save('Synthetic Willow'),b=await save('Synthetic Maple'),c=await s
 const publicationStarted=Date.now();
 for(const apartment of [a,b,c]){
   await check('/api/staff/apartments/'+apartment.id,200,{
-    method:'PATCH',cookie:staff,body:{action:'publish',expectedVersion:apartment.version}
+    method:'PATCH',cookie:staff,body:{action:'publish',privacyReviewed:true,expectedVersion:apartment.version}
   });
 }
 const fromServer=new Map();

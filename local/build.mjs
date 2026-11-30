@@ -19,6 +19,8 @@ for (const name of [
   "editor.css",
   "tour-data.js",
   "tour-package.js",
+  "private-tour.js",
+  "photo-privacy.js",
   "builder-data.js",
   "graph-tour.js",
   "room-grid.js",

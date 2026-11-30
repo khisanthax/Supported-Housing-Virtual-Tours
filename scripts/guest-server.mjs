@@ -1,3 +1,5 @@
+import {cleanJpeg} from '../dist/photo-privacy.js';
+import {cleanTour} from '../dist/private-tour.js';
 import {visitorManifest} from '../dist/layout-state.js';
 import http from 'node:http';
 import https from 'node:https';
@@ -21,6 +23,7 @@ const hour = 3_600_000;
 const assets = {
   'styles.css': 'text/css', 'editor.css': 'text/css', 'app.js': 'text/javascript',
   'tour-data.js': 'text/javascript', 'room-grid.js': 'text/javascript', 'builder-data.js': 'text/javascript', 'layout-state.js': 'text/javascript', 'graph-tour.js': 'text/javascript', 'room-grid-ui.js': 'text/javascript', 'vendor/marzipano.js': 'text/javascript',
+  'photo-privacy.js': 'text/javascript', 'private-tour.js': 'text/javascript',
   'tour-editor.js': 'text/javascript', 'tour-package.js': 'text/javascript', 'tour-store.js': 'text/javascript',
   'data/apartment.json': 'application/json', 'images/living.jpg': 'image/jpeg',
   'images/kitchen.jpg': 'image/jpeg', 'images/bedroom.jpg': 'image/jpeg'
@@ -200,7 +203,7 @@ export async function createSharingServer({ database, origin, staffPassphrase, t
         if (offlineFiles.has(asset)) return respond(res,200,await readFile(new URL(asset,pages)),offlineFiles.get(asset));
         throw fail(404,'Not found.');
       }
-      if (method === 'GET' && /^\/sharing\/(staff\.js|staff-login\.js|guest\.js|sharing\.css)$/.test(route)) {
+      if (method === 'GET' && /^\/sharing\/(staff\.js|staff-login\.js|guest\.js|request-recovery\.js|sharing\.css)$/.test(route)) {
         const filename = route.split('/').pop();
         if (filename === 'staff.js') {
           requireStaff(req);
@@ -332,14 +335,14 @@ export async function createSharingServer({ database, origin, staffPassphrase, t
         if (group === 'guest/tour' && !asset) return respond(res,200,viewer,'text/html; charset=utf-8');
         if (group === 'api/guest/tours' && asset === 'manifest') {
           const manifest = sql('SELECT manifest FROM apartments WHERE id=?',apartment);
-          return respond(res,200,visitorManifest(JSON.parse(manifest.manifest)));
+          return respond(res,200,visitorManifest(cleanTour(JSON.parse(manifest.manifest))));
         }
         if (group === 'api/guest/tours' && (room || asset === 'thumbnail')) {
           const active=visitorManifest(JSON.parse(sql('SELECT manifest FROM apartments WHERE id=?',apartment).manifest));
           if(room&&!active.rooms.some(r=>r.id===room))throw fail(404,'Viewpoint is excluded.');
           const photo = sql('SELECT jpeg FROM photos WHERE apartment_id=? AND room=?',apartment,room ?? sql('SELECT start_room FROM apartments WHERE id=?',apartment).start_room);
           if (!photo) throw fail(404,'Photo not found.');
-          return respond(res,200,photo.jpeg,'image/jpeg');
+          return respond(res,200,Buffer.from(cleanJpeg(photo.jpeg)),'image/jpeg');
         }
       }
       throw fail(404,'Not found.');

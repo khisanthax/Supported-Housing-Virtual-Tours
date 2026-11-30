@@ -120,9 +120,10 @@ test('diagnostic trace IDs survive Worker/DO boundaries, admin filters/export da
 
 test('migration retry receipt makes a committed new import idempotent and remains scoped, private and non-replacing',async t=>{
  const {database,request,signIn}=await fixture(t,{uac:true});database.prepare('INSERT INTO staff_accounts(username,password_verifier,role) VALUES(?,?,?)').run('staff',hashStaffPassword(editorPassword),'editor');const cookie=session(await signIn('staff',editorPassword)),key='c'.repeat(32),tour=blankApartment('Synthetic migration');
+ database.prepare('INSERT INTO uac_policy VALUES(?,?,1,?,?)').run('role:staff',JSON.stringify({'apartment.create':true,'backup.import':true}),'admin',Date.now());
  const body={tour,photos:{},purpose:'import',importKey:key};const first=await(await request('/api/staff/apartments',{cookie,method:'POST',body})).json();assert.ok(first.id);const again=await(await request('/api/staff/apartments',{cookie,method:'POST',body})).json();assert.equal(again.id,first.id);assert.equal(again.replayed,true);assert.equal(database.prepare('SELECT COUNT(*) n FROM versions').get().n,1);assert.equal(database.prepare('SELECT COUNT(*) n FROM shares').get().n,0);assert.equal(database.prepare('SELECT available FROM versions').get().available,Number.MAX_SAFE_INTEGER);
  assert.equal((await request('/api/staff/apartments',{cookie,method:'POST',body:{...body,replacement:first.id,expectedVersion:1}})).status,400);
- database.prepare('INSERT INTO uac_policy VALUES(?,?,1,?,?)').run('user:staff',JSON.stringify({scope:{mode:'selected',apartments:[]}}),'admin',Date.now());assert.equal((await request('/api/staff/apartments',{cookie,method:'POST',body})).status,403);
+ database.prepare('INSERT OR REPLACE INTO uac_policy VALUES(?,?,1,?,?)').run('user:staff',JSON.stringify({scope:{mode:'selected',apartments:[]}}),'admin',Date.now());assert.equal((await request('/api/staff/apartments',{cookie,method:'POST',body})).status,403);
 });
 
 test('Uploads queue requires individual supervisor designation, scoped membership, current revisions and non-destructive removal',async t=>{
@@ -194,7 +195,7 @@ test('cloud graph publication and offline downloads project explicit exclusions 
  assert.ok((await(await request('/api/staff/offline',{cookie})).json()).apartments.some(a=>a.id===id));
  const offline=await(await request('/api/staff/offline/'+id+'/manifest',{cookie})).json();assert.equal(offline.tour.rooms.length,2);assert.equal(offline.images.length,2);
  assert.equal((await request('/api/staff/offline/'+id+'/images/room-3?revision='+version,{cookie})).status,404);
- assert.equal((await request('/api/staff/apartments/'+id,{method:'PATCH',cookie,body:{action:'publish',expectedVersion:version}})).status,200);
+ assert.equal((await request('/api/staff/apartments/'+id,{method:'PATCH',cookie,body:{action:'publish',privacyReviewed:true,expectedVersion:version}})).status,200);
  t.mock.timers.setTime(Date.now()+61000);
  const share=await(await request('/api/staff/shares',{method:'POST',cookie,body:{apartments:[id],expires:Date.now()+300000,wordCount:3}})).json();
  const unlocked=await request('/api/guest/unlock',{method:'POST',body:{token:new URL(share.url).hash.slice(1),code:share.code}});assert.equal(unlocked.status,200);const guest=unlocked.headers.get('set-cookie').split(';')[0];
@@ -226,7 +227,7 @@ test('cloud grid drafts reject incomplete publication and thumbnails require cur
   const saved = await request('/api/staff/apartments', { method:'POST', cookie:admin, body:{tour,photos} });
   assert.equal(saved.status,201);
   const {id,version} = await saved.json();
-  const publish = () => request('/api/staff/apartments/'+id,{method:'PATCH',cookie:admin,body:{action:'publish',expectedVersion:version}});
+  const publish = () => request('/api/staff/apartments/'+id,{method:'PATCH',cookie:admin,body:{action:'publish',privacyReviewed:true,expectedVersion:version}});
   assert.equal((await publish()).status,400);
   env.PHOTOS = { get: async () => new Uint8Array([255,216,255,217]) };
   const thumb = '/api/staff/tours/'+id+'/thumbnail';
@@ -248,7 +249,7 @@ test('cloud reset checkpoints survive saves, reject corruption and stale writes,
  const loaded=await(await request('/api/staff/drafts/'+id,{cookie:admin})).json();assert.deepEqual(loaded.tour.layoutCheckpoint,checkpoint);assert.deepEqual(loaded.photos,photos);
  const invalid=structuredClone(tour);invalid.layoutCheckpoint.layout.rooms[0].links=[{target:'invented',yaw:0,pitch:0}];assert.equal((await request('/api/staff/apartments',{method:'POST',cookie:admin,body:{tour:invalid,photos,replacement:id,expectedVersion:version}})).status,400);
  restoreLayout(tour,checkpoint.layout);assert.equal((await request('/api/staff/apartments',{method:'POST',cookie:admin,body:{tour,photos,replacement:id,expectedVersion:version}})).status,201);
- assert.equal((await request('/api/staff/apartments/'+id,{method:'PATCH',cookie:admin,body:{action:'publish',expectedVersion:version+1}})).status,200);
+ assert.equal((await request('/api/staff/apartments/'+id,{method:'PATCH',cookie:admin,body:{action:'publish',privacyReviewed:true,expectedVersion:version+1}})).status,200);
  const publication=database.prepare('SELECT * FROM versions WHERE apartment=? AND seq=?').get(id,version+1);
  resetLayout(tour,2);assert.deepEqual(tour.layoutCheckpoint,checkpoint);
  assert.equal((await request('/api/staff/apartments',{method:'POST',cookie:admin,body:{tour,photos,replacement:id,expectedVersion:version+1}})).status,201);
@@ -262,7 +263,7 @@ test('blank and incomplete cloud apartments survive reload and remain excluded f
  const admin=session(await signIn('admin',adminPassword));const tour=blankApartment('Synthetic empty apartment');
  const response=await request('/api/staff/apartments',{method:'POST',cookie:admin,body:{tour,photos:{}}});assert.equal(response.status,201);
  const {id,version}=await response.json();assert.equal((await(await request('/api/staff/drafts/'+id,{cookie:admin})).json()).tour.rooms.length,0);
- assert.equal((await request('/api/staff/apartments/'+id,{method:'PATCH',cookie:admin,body:{action:'publish',expectedVersion:version}})).status,400);
+ assert.equal((await request('/api/staff/apartments/'+id,{method:'PATCH',cookie:admin,body:{action:'publish',privacyReviewed:true,expectedVersion:version}})).status,400);
  assert.equal((await request('/api/staff/tours/'+id+'/thumbnail',{cookie:admin})).status,404);
  addIncompleteRoom(tour,'Kitchen');
  const saved=await request('/api/staff/apartments',{method:'POST',cookie:admin,body:{tour,photos:{},replacement:id,expectedVersion:version}});assert.equal(saved.status,201);
@@ -484,4 +485,29 @@ test('UAC staff activity logging excludes passwords and cookies and preserves an
  const {database,request,signIn}=await fixture(t,{uac:true});database.prepare('INSERT INTO staff_accounts(username,password_verifier,role) VALUES(?,?,?)').run('admin',hashStaffPassword(adminPassword),'administrator');const cookie=session(await signIn('admin',adminPassword));
  const response=await request('/api/staff/apartments',{cookie,method:'POST',body:{tour:blankApartment(),photos:{}}});assert.equal(response.status,201);const created=await response.json();assert.ok(database.prepare('SELECT * FROM activity_history WHERE action=? AND resource=?').get('apartment.save',created.id));const audit=JSON.stringify(database.prepare('SELECT * FROM activity_history').all());assert.ok(!audit.includes(adminPassword)&&!audit.includes(cookie));assert.ok(database.prepare('SELECT last_login FROM staff_login_history WHERE username=?').get('admin'));
  assert.equal((await request('/api/staff/me',{cookie})).status,200);assert.equal((await request('/client')).status,404);assert.equal((await request('/api/public/apartments')).status,404);assert.equal((await request('/staff/uac',{cookie:''})).status,401);
+});
+
+test('authorized Gallery cleanup retains live and archived photos, tombstones and young uploads',async t=>{
+ const {database,env,request,signIn}=await fixture(t,{uac:true});
+ database.prepare('INSERT INTO staff_accounts(username,password_verifier,role) VALUES(?,?,?)').run('owner',hashStaffPassword(adminPassword),'administrator');
+ const cookie=session(await signIn('owner',adminPassword));
+ const day=86400000,now=Date.now(),removed=[];
+ env.PHOTOS={delete:async id=>removed.push(id)};
+ for(const [id,age] of [['fresh',0],['orphan',2],['live',2],['archived',2],['old',2]]){
+   database.prepare('INSERT INTO photos VALUES(?,10,1)').run(id);
+   database.prepare('INSERT INTO photo_age VALUES(?,?)').run(id,now-age*day);
+ }
+ for(const [apt,photo,state] of [['a','live',0],['b','archived',3],['c','old',2]]){
+   database.prepare('INSERT INTO versions VALUES(?,1,?, ?,?,0)').run(apt,'Test','{}',JSON.stringify({room:photo}));
+   if(state)database.prepare('INSERT INTO apartment_visibility VALUES(?,?)').run(apt,state);
+ }
+ const cleanup=async()=>{const r=await request('/api/staff/cleanup',{method:'POST',cookie});assert.equal(r.status,200);return r.json();};
+ assert.deepEqual(await cleanup(),{versions:1,photos:2});
+ assert.deepEqual(removed.sort(),['old','orphan']);
+ assert.equal(database.prepare("SELECT state FROM apartment_visibility WHERE apartment='c'").get().state,2);
+ assert.deepEqual(await cleanup(),{versions:0,photos:0});
+ t.mock.timers.setTime(now+day+1);
+ const freshCookie=session(await signIn('owner',adminPassword));
+ assert.equal((await request('/api/staff/cleanup',{method:'POST',cookie:freshCookie})).status,200);
+ assert.deepEqual(removed,['old','orphan','fresh']);
 });

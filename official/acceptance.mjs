@@ -7,7 +7,7 @@ import {generateKeyPairSync,randomBytes} from 'node:crypto';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {openInstallation,backUp,restore} from './maintenance.mjs';
 
-const root=resolve(import.meta.dirname,'..');
+const root=resolve(process.env.LT360_ACCEPTANCE_ROOT ?? resolve(import.meta.dirname,'..'));
 const path=await mkdtemp(join(tmpdir(),'lt360-official-'));
 const assets=join(root,'cloudflare','generated');
 const cfg=JSON.parse(await readFile(join(root,'wrangler.jsonc'),'utf8'));
@@ -59,7 +59,7 @@ const toSite=async (mf,siteOrigin)=>{
   const db=await mf.getD1Database('DB');
   const photos=await mf.getKVNamespace('PHOTOS');
   return {
-    origin:siteOrigin,db,photos,
+    origin:siteOrigin,db,photos,storageIdentity:siteOrigin===origin?'a'.repeat(64):'b'.repeat(64),
     query:async(sql,params=[])=>(await db.prepare(sql).bind(...params).all()).results,
     async *listImages(){yield* (await photos.list()).keys;},
     readImage:async(key)=>{
@@ -141,15 +141,34 @@ try {
   await expect(first,origin,'/api/staff/accounts',201,{method:'POST',cookie,body:{username:'synthetic-editor',role:'editor',password:'Synthetic editor test password'}});
   const editor=await expect(first,origin,'/api/staff/sign-in',200,{method:'POST',body:{username:'synthetic-editor',password:'Synthetic editor test password'}});
   await expect(first,origin,'/api/staff/accounts',403,{cookie:editor.headers.get('Set-Cookie').split(';')[0]});
-  await expect(first,origin,'/api/staff/apartments/'+apartment.id,200,{method:'PATCH',cookie,body:{action:'publish',expectedVersion:apartment.version}});
+  const restricted=editor.headers.get('set-cookie').split(';')[0];
+  await expect(first,origin,'/api/staff/drafts/'+apartment.id,403,{cookie:restricted});
+  await expect(first,origin,'/api/staff/offline',403,{cookie:restricted});
+  await expect(first,origin,'/api/staff/apartments/'+apartment.id,400,{method:'PATCH',cookie,body:{action:'publish',expectedVersion:apartment.version}});
+  await expect(first,origin,'/api/staff/apartments/'+apartment.id,200,{method:'PATCH',cookie,body:{action:'publish',privacyReviewed:true,expectedVersion:apartment.version}});
   // The fixture KV is immediately coherent. Skip only the production wait.
   await site.query('UPDATE versions SET available=0 WHERE apartment=?',[apartment.id]);
   const share=await (await expect(first,origin,'/api/staff/shares',201,{method:'POST',cookie,body:{
     apartments:[apartment.id],expires:Date.now()+300000,wordCount:3
   }})).json();
   const invitation={token:new URL(share.url).hash.slice(1),code:share.code};
-  await expect(first,origin,'/api/guest/unlock',200,{method:'POST',body:invitation});
+  const unlocked=await expect(first,origin,'/api/guest/unlock',200,{method:'POST',body:invitation});
+  const guestCookie=unlocked.headers.get('set-cookie').split(';')[0];
+  const unrelatedOrigin='https://independent-agency.test-account.workers.dev';
+  const unrelated=runtime(source,{...vars,LT360_INSTALL_KEY:otherCode});resources.push(unrelated);
+  await prepare(await unrelated.getD1Database('DB'));
+  await expect(unrelated,unrelatedOrigin,'/api/official/enroll',200,{method:'POST',body:{code:otherCode,username:'independent-owner',password}});
+  await expect(unrelated,unrelatedOrigin,'/api/staff/drafts/'+apartment.id,401,{cookie});
+  await expect(unrelated,unrelatedOrigin,'/api/guest/unlock',401,{method:'POST',body:invitation});
+  await expect(unrelated,unrelatedOrigin,'/api/guest/catalog',401,{cookie:guestCookie});
+  await expect(unrelated,unrelatedOrigin,'/api/guest/tours/'+apartment.id+'/images/'+tour.rooms[0].id,401,{cookie:guestCookie});
   await site.query("INSERT INTO uac_policy(key,value,changed_by,changed_at) VALUES('sharing.enabled',1,?,?)",[admin,Date.now()]);
+  // Seed private location bytes as an older installation could have stored them.
+  const legacyKey=Object.values(photos)[0], cleanSource=await site.readImage(legacyKey);
+  const marker=Buffer.from('synthetic-camera-tag');
+  const legacyBytes=Buffer.concat([cleanSource.subarray(0,2),Buffer.from([255,254,0,marker.length+2]),marker,cleanSource.subarray(2)]);
+  await site.writeImage(legacyKey,legacyBytes);
+  await site.query('UPDATE photos SET bytes=? WHERE id=?',[legacyBytes.length,legacyKey]);
   const savedAudit=await site.query('SELECT * FROM access_history');
   await prepare(site.db); // Same release reapplied to existing records.
   assert.equal((await expect(first,origin,'/setup',303)).headers.get('Location'),'/staff');
@@ -189,31 +208,97 @@ try {
     failed=true;await target.writeImage(key,bytes);throw Error('Synthetic interrupted transfer');
   }},recovery),/interrupted transfer/);
   await expect(second,restoredOrigin,'/setup',503);
-  await restore(target,recovery);await restore(target,recovery);
+  await assert.rejects(restore({...target,storageIdentity:'c'.repeat(64),writeImage:()=>assert.fail('wrong KV write')},recovery),
+    /storage cannot be verified/);
+  const justWritten=new Set(),delayed=new Set();
+  await restore({...target,writeImage:async(key,bytes)=>{await target.writeImage(key,bytes);justWritten.add(key);},
+    readImage:async key=>{
+      if(justWritten.delete(key)){delayed.add(key);throw Object.assign(Error('KV still propagating'),{status:404,retryable:true});}
+      return target.readImage(key);
+    }},recovery);
+  assert.ok(delayed.size>0);
+  await restore(target,recovery);
+  await assert.rejects(restore({...target,readImage:async()=>Buffer.from('wrong namespace')},recovery),/does not match the archive image storage/);
+  for(const table of ['permissions','staff_accounts','uac_policy'])
+    assert.deepEqual(await target.query('SELECT * FROM '+table+' ORDER BY rowid'),await site.query('SELECT * FROM '+table+' ORDER BY rowid'));
   assert.deepEqual(await target.query('SELECT * FROM access_history'),savedAudit);
-  for(const id of Object.values(photos))assert.deepEqual(await target.readImage(id),await site.readImage(id));
+  for(const id of Object.values(photos))assert.deepEqual(await target.readImage(id),id===legacyKey?cleanSource:await site.readImage(id));
+  assert.deepEqual(await site.readImage(legacyKey),legacyBytes);
   const newCookie=await login(second,restoredOrigin);
   await expect(second,restoredOrigin,'/api/staff/drafts/'+apartment.id,200,{cookie:newCookie});
   await expect(second,restoredOrigin,'/api/staff/drafts/'+apartment.id,401,{cookie});
   await expect(second,restoredOrigin,'/api/official/enroll',409,{method:'POST',body:{code:otherCode,username:'cannot-reset',password}});
-  await expect(second,restoredOrigin,'/api/guest/unlock',200,{method:'POST',body:invitation});
+  assert.ok((await target.query('SELECT available FROM versions')).every(r=>r.available===Number.MAX_SAFE_INTEGER));
+  await expect(second,restoredOrigin,'/api/guest/unlock',401,{method:'POST',body:invitation});
   assert.equal((await target.query('SELECT count(*) n FROM staff_accounts'))[0].n,2);
-  // Exercise production API routing against synthetic Cloudflare responses.
+  // Model a rollback to an older upload, with distinct D1 and KV on the newer version.
   const account='1'.repeat(32);
-  const adapter=await openInstallation({account,worker:'synthetic-agency',token:'fixture-only',fetcher:async(url,request)=>{
+  const older='00000000-0000-0000-0000-000000000012';
+  const newer='00000000-0000-0000-0000-000000000013';
+  const liveDb='00000000-0000-0000-0000-000000000020';
+  const liveKv='2'.repeat(32);
+  const deployed=(version,date,tail)=>({
+    id:'00000000-0000-0000-0000-0000000000'+tail,created_on:date,versions:[{version_id:version,percentage:100}]
+  });
+  const upgrade=deployed(newer,'2026-11-01T00:00:00Z','31');
+  const rollback=deployed(older,'2026-11-02T00:00:00Z','32');
+  let deployments=[upgrade,rollback], databaseOverride, namespaceOverride, extraBindings=[], wrongVersion=false;
+  let storageCalls=0;
+  const open=()=>openInstallation({account,worker:'synthetic-agency',token:'fixture-only',fetcher:async(url,request)=>{
     assert.match(url,new RegExp('^https://api.cloudflare.com/client/v4/accounts/'+account+'/'));
     assert.equal(request.headers.Authorization,'Bearer fixture-only');
-    if(url.endsWith('/subdomain'))return Response.json({success:true,result:{subdomain:'test-account'}});
-    if(url.endsWith('/settings'))return Response.json({success:true,result:{bindings:[
-      {name:'DB',type:'d1',id:dbName},{name:'PHOTOS',type:'kv_namespace',namespace_id:kv},
-      {name:'OFFICIAL_DEPLOY',type:'plain_text',text:'1'},{name:'STAFF_LOGIN',type:'durable_object_namespace',class_name:'StaffLogin'}
-    ]}});
-    const input=JSON.parse(request.body);
-    assert.ok(url.endsWith('/d1/database/'+dbName+'/query'));
-    return Response.json({success:true,result:[{success:true,results:await site.query(input.sql,input.params)}]});
+    const respond=result=>Response.json({success:true,result});
+    if(url.endsWith('/subdomain'))return respond({subdomain:'test-account'});
+    if(url.endsWith('/deployments'))return respond({deployments});
+    if(url.includes('/versions/')){
+      const version=url.split('/').at(-1);
+      assert.ok([older,newer].includes(version));
+      return respond({id:wrongVersion?newer:version,resources:{bindings:[
+        {name:'DB',type:'d1',id:databaseOverride??(version===older?liveDb:'00000000-0000-0000-0000-000000000021')},
+        {name:'PHOTOS',type:'kv_namespace',namespace_id:namespaceOverride??(version===older?liveKv:'4'.repeat(32))},
+        {name:'OFFICIAL_DEPLOY',type:'plain_text',text:'1'},{name:'STAFF_LOGIN',type:'durable_object_namespace',class_name:'StaffLogin'},
+        ...extraBindings
+      ]}});
+    }
+    storageCalls++;
+    if(url.endsWith('/d1/database/'+liveDb+'/query')){
+      const input=JSON.parse(request.body);
+      return respond([{success:true,results:await site.query(input.sql,input.params)}]);
+    }
+    if(url.includes('/storage/kv/namespaces/'+liveKv+'/values/'))
+      return new Response(await site.readImage(url.split('/').at(-1)));
+    assert.fail('Maintenance selected unapproved storage or script settings.');
   }});
+  const adapter=await open();
+  await adapter.assertCurrent();
   assert.equal(adapter.origin,origin);
-  assert.match((await adapter.query('SELECT origin FROM official_installation'))[0].origin,/synthetic-agency/);
+  assert.equal(adapter.target.version,older);
+  assert.equal((await adapter.query('SELECT origin FROM official_installation'))[0].origin,origin);
+  assert.deepEqual(await adapter.readImage(missing),await site.readImage(missing));
+  const baselineCalls=storageCalls;
+  deployments=[upgrade,{...rollback,versions:[{version_id:older,percentage:75},{version_id:newer,percentage:25}]}];
+  await assert.rejects(open(),/Route all traffic to one reviewed Worker version/);
+  deployments=[upgrade,{...rollback,created_on:upgrade.created_on}];
+  await assert.rejects(open(),/ambiguous active Worker deployment/);
+  deployments=[rollback];
+  wrongVersion=true;
+  await assert.rejects(open(),/inconsistent active Worker version/);
+  wrongVersion=false;
+  extraBindings=[{name:'DB',type:'d1',id:liveDb}];
+  await assert.rejects(open(),/unambiguous D1, KV/);
+  extraBindings=[];
+  databaseOverride=dbName;
+  await assert.rejects(open(),/unambiguous D1, KV/);
+  databaseOverride=undefined;
+  namespaceOverride='invalid';
+  await assert.rejects(open(),/unambiguous D1, KV/);
+  namespaceOverride='3'.repeat(32);
+  await assert.rejects(adapter.assertCurrent(),/version|bindings changed/);
+  assert.notEqual((await open()).targetReceipt,adapter.targetReceipt);
+  namespaceOverride=undefined;
+  deployments=[{...rollback,id:upgrade.id,versions:[{version_id:newer,percentage:100}]}];
+  await assert.rejects(adapter.assertCurrent(),/bindings changed/);
+  assert.equal(storageCalls,baselineCalls,'Unsafe inventory must fail before D1 or KV access.');
   // A genuinely different Worker deployment reuses the same storage. Miniflare
   // reloads Worker modules over its current namespace bindings.
   const upgraded=source.replace('version: "0.2.0"','version: "0.2.1"');
