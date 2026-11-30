@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 Option A integration review (PR #54)
+
+Reviewed bc9d2b6 and application abfe8de. Integrated the corrected official/maintenance.mjs from d5de707 and its targeted official/acceptance.mjs coverage without changing the six-room app or its setup UI assertions. Previously, the maintenance helper selected latest-uploaded settings. The integrated helper pins the active deployment, checks storage identity across retries and validates restored KV bytes. Combined official local installation, backup, restore, rollback and maintenance acceptance passed. Both older disposable restore storage pairs are occupied (each has one installation and three KV keys); neither can be overwritten. Current browser plan page asked for sign-in; owner has been asked to authenticate while independent testing continues. Next: guarded update, hosted restore evidence and physical device handoff.
+
 ## 2026-11-30 Hosted six-room rehearsal results
 
 Application abfe8de, PR #54; prior evidence b39bed5, 04949cd and 477368b. Chromium on the two verified Cloudflare installations panned to and clicked all ten doorway directions. One guest image failed twice by browser fault injection; Entrance stayed displayed and manual retry opened Living Room. Two suppressed successful staff-save replies followed by manual retry produced exactly one D1 revision, confirmed after reload. A guest was denied staff data and unselected images; staff sessions were rejected by the other installation. Immediate invitation revocation denied the catalog, manifest and JPEG and sent the open viewer back to the guest page. Replacing both active Worker versions with independently verified byte-identical versions preserved both manifests and all twelve JPEG copies after fresh logins. This exercised hosted version replacement; Cloudflare does not expose underlying process IDs.
