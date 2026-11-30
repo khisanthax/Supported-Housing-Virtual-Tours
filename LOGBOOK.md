@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 Hosted six-room rehearsal preflight
+
+PR #54 application revision abfe8de. Checked the two previously authorized private inventory entries against the active Cloudflare versions, their own D1, KV, StaffLogin Durable Object and the persisted installation IDs and origins. Read back both rollback versions and retained them privately. Each installation has one pre-existing version and neither has an active restore lock or Help Hub binding. Historical dashboard evidence confirms Free for this account; the current token cannot read billing subscriptions (403). Both installations are occupied. Apartment-level restore into a new record is safe; an installation-wide overwrite is prohibited. Next: additive migration and synthetic hosted acceptance only.
+
 ## 2026-11-30 - Retained installation and process-restart verification
 
 PR #54, following 443ea66. Corrected the six-room test harness to use Miniflare's supported resourcePersistencePath. Earlier runs verified browser reload and produced retained backup files; their emulator configuration did not retain the installation after shutdown. Closed browser routes before restarting the runtime to eliminate a race with the guest authorization poll. Final acceptance-H1YKAL run passed. A newly started workerd reopened the saved D1/KV/DO state, accepted a fresh Administrator login, returned the same six-room manifest and returned each of the six original JPEGs byte for byte. The final output contains private-state, the encrypted backup, its synthetic-only local password, and guest and staff screenshots. No app behavior change since 443ea66. Next step is owner review of this branch and a separate decision on hosted installation rehearsal.
