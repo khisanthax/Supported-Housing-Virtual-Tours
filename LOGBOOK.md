@@ -1,5 +1,13 @@
 # Development log
 
+## 2026-11-30 — Pilot decision and hosted verification (PR #56, code 0a666c6)
+
+The guarded updater verified the previously authorized disposable root rehearsal's identity, storage bindings and rollback version. The pilot had no Help Hub binding. Hosted checks used a new synthetic six-room apartment. Valid guest requests received clean thumbnails and panoramas, unsigned requests were denied, a guest could not open the staff draft, and revoking the invitation blocked the prior session. An encrypted round trip preserved all six hosted source files and navigation. The test invitation was revoked and the new fixture was unpublished. The earlier public template and production sites were left alone.
+
+The six-room Chromium rehearsal clicked the actual Gallery cleanup control with confirmation and obtained HTTP 200. The first browser attempt waited for a button inside a closed disclosure; the final test opens the disclosure as staff would. The revocation check also handles a redirect already in flight. All ten doorways, encrypted restore, saved edits, isolated permissions, immediate revocation and process restart passed. Destructive cleanup cases ran on fresh local storage, not the shared hosted fixture set. Removal markers, audit history, external backups and copies outside the app have separate lifetimes. The 24-hour age test applies to the upload, not time since apartment withdrawal.
+
+GO for synthetic rehearsal on this reviewed build. NO-GO for real apartment intake or guest invitations until the owner approves a tested distribution revision and the agency signs off on premises and photo use, provider terms, access scope, backup and deletion rules, and recovery/incident checks. The agency must test its own installation and staff devices. Keyboard/touch automation and prior Fold results do not prove hinge transitions or a system airplane-mode cold launch. Next: review PR #56 with #55 and rehearse the release candidate on the intended agency installation once approved.
+
 ## 2026-11-30 — Guest photo privacy and Gallery cleanup (PR #55 follow-up to #54)
 
 The private KV original and backup paths still preserve original bytes. cloudflare/guest-jpeg.mjs builds guest thumbnails and panoramas on authenticated reads, including for existing records. It strips JPEG application data and comments between scans, removes trailing data, and keeps decoding tables, compressed scans and safe display hints. Unsupported formats fail closed. Removing a custom color profile can change color; GPano tags and embedded thumbnails are removed. Staff source images, device copies and backups can retain GPS. No in-place rewrite or Help Hub integration. BACKUPS.md and official/PILOT.md explain staff handling, retention and approval.
