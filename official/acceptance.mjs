@@ -7,7 +7,7 @@ import {generateKeyPairSync,randomBytes} from 'node:crypto';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {openInstallation,backUp,restore} from './maintenance.mjs';
 
-const root=resolve(import.meta.dirname,'..');
+const root=resolve(process.env.LT360_ACCEPTANCE_ROOT ?? resolve(import.meta.dirname,'..'));
 const path=await mkdtemp(join(tmpdir(),'lt360-official-'));
 const assets=join(root,'cloudflare','generated');
 const cfg=JSON.parse(await readFile(join(root,'wrangler.jsonc'),'utf8'));
@@ -141,15 +141,34 @@ try {
   await expect(first,origin,'/api/staff/accounts',201,{method:'POST',cookie,body:{username:'synthetic-editor',role:'editor',password:'Synthetic editor test password'}});
   const editor=await expect(first,origin,'/api/staff/sign-in',200,{method:'POST',body:{username:'synthetic-editor',password:'Synthetic editor test password'}});
   await expect(first,origin,'/api/staff/accounts',403,{cookie:editor.headers.get('Set-Cookie').split(';')[0]});
-  await expect(first,origin,'/api/staff/apartments/'+apartment.id,200,{method:'PATCH',cookie,body:{action:'publish',expectedVersion:apartment.version}});
+  const restricted=editor.headers.get('set-cookie').split(';')[0];
+  await expect(first,origin,'/api/staff/drafts/'+apartment.id,403,{cookie:restricted});
+  await expect(first,origin,'/api/staff/offline',403,{cookie:restricted});
+  await expect(first,origin,'/api/staff/apartments/'+apartment.id,400,{method:'PATCH',cookie,body:{action:'publish',expectedVersion:apartment.version}});
+  await expect(first,origin,'/api/staff/apartments/'+apartment.id,200,{method:'PATCH',cookie,body:{action:'publish',privacyReviewed:true,expectedVersion:apartment.version}});
   // The fixture KV is immediately coherent. Skip only the production wait.
   await site.query('UPDATE versions SET available=0 WHERE apartment=?',[apartment.id]);
   const share=await (await expect(first,origin,'/api/staff/shares',201,{method:'POST',cookie,body:{
     apartments:[apartment.id],expires:Date.now()+300000,wordCount:3
   }})).json();
   const invitation={token:new URL(share.url).hash.slice(1),code:share.code};
-  await expect(first,origin,'/api/guest/unlock',200,{method:'POST',body:invitation});
+  const unlocked=await expect(first,origin,'/api/guest/unlock',200,{method:'POST',body:invitation});
+  const guestCookie=unlocked.headers.get('set-cookie').split(';')[0];
+  const unrelatedOrigin='https://independent-agency.test-account.workers.dev';
+  const unrelated=runtime(source,{...vars,LT360_INSTALL_KEY:otherCode});resources.push(unrelated);
+  await prepare(await unrelated.getD1Database('DB'));
+  await expect(unrelated,unrelatedOrigin,'/api/official/enroll',200,{method:'POST',body:{code:otherCode,username:'independent-owner',password}});
+  await expect(unrelated,unrelatedOrigin,'/api/staff/drafts/'+apartment.id,401,{cookie});
+  await expect(unrelated,unrelatedOrigin,'/api/guest/unlock',401,{method:'POST',body:invitation});
+  await expect(unrelated,unrelatedOrigin,'/api/guest/catalog',401,{cookie:guestCookie});
+  await expect(unrelated,unrelatedOrigin,'/api/guest/tours/'+apartment.id+'/images/'+tour.rooms[0].id,401,{cookie:guestCookie});
   await site.query("INSERT INTO uac_policy(key,value,changed_by,changed_at) VALUES('sharing.enabled',1,?,?)",[admin,Date.now()]);
+  // Seed private location bytes as an older installation could have stored them.
+  const legacyKey=Object.values(photos)[0], cleanSource=await site.readImage(legacyKey);
+  const marker=Buffer.from('synthetic-camera-tag');
+  const legacyBytes=Buffer.concat([cleanSource.subarray(0,2),Buffer.from([255,254,0,marker.length+2]),marker,cleanSource.subarray(2)]);
+  await site.writeImage(legacyKey,legacyBytes);
+  await site.query('UPDATE photos SET bytes=? WHERE id=?',[legacyBytes.length,legacyKey]);
   const savedAudit=await site.query('SELECT * FROM access_history');
   await prepare(site.db); // Same release reapplied to existing records.
   assert.equal((await expect(first,origin,'/setup',303)).headers.get('Location'),'/staff');
@@ -200,15 +219,17 @@ try {
   assert.ok(delayed.size>0);
   await restore(target,recovery);
   await assert.rejects(restore({...target,readImage:async()=>Buffer.from('wrong namespace')},recovery),/does not match the archive image storage/);
-  for(const table of ['versions','permissions','staff_accounts','uac_policy'])
+  for(const table of ['permissions','staff_accounts','uac_policy'])
     assert.deepEqual(await target.query('SELECT * FROM '+table+' ORDER BY rowid'),await site.query('SELECT * FROM '+table+' ORDER BY rowid'));
   assert.deepEqual(await target.query('SELECT * FROM access_history'),savedAudit);
-  for(const id of Object.values(photos))assert.deepEqual(await target.readImage(id),await site.readImage(id));
+  for(const id of Object.values(photos))assert.deepEqual(await target.readImage(id),id===legacyKey?cleanSource:await site.readImage(id));
+  assert.deepEqual(await site.readImage(legacyKey),legacyBytes);
   const newCookie=await login(second,restoredOrigin);
   await expect(second,restoredOrigin,'/api/staff/drafts/'+apartment.id,200,{cookie:newCookie});
   await expect(second,restoredOrigin,'/api/staff/drafts/'+apartment.id,401,{cookie});
   await expect(second,restoredOrigin,'/api/official/enroll',409,{method:'POST',body:{code:otherCode,username:'cannot-reset',password}});
-  await expect(second,restoredOrigin,'/api/guest/unlock',200,{method:'POST',body:invitation});
+  assert.ok((await target.query('SELECT available FROM versions')).every(r=>r.available===Number.MAX_SAFE_INTEGER));
+  await expect(second,restoredOrigin,'/api/guest/unlock',401,{method:'POST',body:invitation});
   assert.equal((await target.query('SELECT count(*) n FROM staff_accounts'))[0].n,2);
   // Model a rollback to an older upload, with distinct D1 and KV on the newer version.
   const account='1'.repeat(32);

@@ -1,5 +1,5 @@
 import { gcm, zipSync, unzipSync } from './vendor/backup-crypto.js';
-import { packTour, unpackTour, MAX_TOTAL } from './tour-package.js';
+import { packTour, unpackTour, cleanDraft, MAX_TOTAL } from './tour-package.js';
 
 const encode = new TextEncoder(), decode = new TextDecoder('utf-8', { fatal: true });
 export const ITERATIONS = 600000;
@@ -30,7 +30,7 @@ export async function isEncryptedBackup(blob) {
 }
 export async function encryptBackup(draft, password, { signal, progress = () => {} } = {}) {
   check(signal);
-  const packed = packTour(draft); // Validate before creating an archive.
+  const packed = packTour(await cleanDraft(draft)); // Validate before creating an archive.
   const salt = crypto.getRandomValues(new Uint8Array(16)), nonce = crypto.getRandomValues(new Uint8Array(12));
   const metadata = encode.encode(JSON.stringify({ format: 'SHTOUR-ENCRYPTED', version: 1, cipher: 'AES-256-GCM', kdf: 'PBKDF2-SHA256', iterations: ITERATIONS, salt: hex(salt), nonce: hex(nonce) }));
   let key, plaintext;

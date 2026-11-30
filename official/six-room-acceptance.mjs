@@ -1,3 +1,4 @@
+import {cleanJpeg} from '../dist/photo-privacy.js';
 // Local-only acceptance. Input is the owner's synthetic six-room fixture.
 import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdtemp,mkdir,readdir} from 'node:fs/promises';
@@ -30,7 +31,9 @@ for(const [i,name] of names.entries()){
   const row=JSON.parse(new TextDecoder().decode(files['README.json'])).images[i];
   assert.equal(row.name,file);assert.equal(row.bytes,image.size);
   assert.equal(createHash('sha256').update(files[file]).digest('hex'),row.sha256);
-  images.set(id,image);
+  // A private source comment exercises the full backup and guest delivery paths.
+  const label=Buffer.from('synthetic-private-camera-note');
+  images.set(id,id==='entrance'?new Blob([image.slice(0,2),Uint8Array.of(255,254,0,label.length+2),label,image.slice(2)],{type:'image/jpeg'}):image);
   tour.rooms.push({id,name,image:'images/'+id+'.jpg',initialView:{yaw:0,pitch:0,fov:1.45},links:[]});
 }
 // Door centers in the 400 x 200 inspection sheet, measured per panorama.
@@ -49,7 +52,7 @@ await writeFile(join(run,'local-backup-password.txt'),pw,{mode:0o600});
 await assert.rejects(decryptBackup(encrypted,pw+'x'));
 const restored=await decryptBackup(encrypted,pw);
 assert.deepEqual(restored.tour,tour);
-for(const [id,img] of images)assert.deepEqual(await img.arrayBuffer(),await restored.images.get(id).arrayBuffer());
+for(const [id,img] of images)assert.deepEqual(Buffer.from(await restored.images.get(id).arrayBuffer()),Buffer.from(cleanJpeg(new Uint8Array(await img.arrayBuffer()))));
 const bundle=join(run,'bundle');
 execFileSync(process.execPath,['node_modules/wrangler/bin/wrangler.js','deploy','--dry-run','--config','wrangler.jsonc','--outdir',bundle],{cwd:root,windowsHide:true,stdio:'pipe',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
 const key=randomBytes(32).toString('hex');
@@ -95,13 +98,18 @@ for(const room of tour.rooms){
  const r=await api('/api/staff/tours/'+copy.id+'/images/'+room.id+'?version=1',200,{cookie});
  assert.deepEqual(Buffer.from(await r.arrayBuffer()),Buffer.from(await restored.images.get(room.id).arrayBuffer()));
 }
-await api('/api/staff/apartments/'+apartment.id,200,{cookie,method:'PATCH',body:{action:'publish',expectedVersion:1}});
+await api('/api/staff/apartments/'+apartment.id,200,{cookie,method:'PATCH',body:{action:'publish',privacyReviewed:true,expectedVersion:1}});
 await db.prepare('UPDATE versions SET available=0 WHERE apartment=?').bind(apartment.id).run();
 const share=await(await api('/api/staff/shares',201,{method:'POST',cookie,body:{apartments:[apartment.id],expires:Date.now()+600000,wordCount:3}})).json();
 const unlocked=await api('/api/guest/unlock',200,{method:'POST',body:{token:new URL(share.url).hash.slice(1),code:share.code}});
 const guest=unlocked.headers.get('set-cookie').split(';')[0];
 assert.deepEqual((await(await api('/api/guest/catalog',200,{cookie:guest})).json()).map(x=>x.id),[apartment.id]);
 await api(path,401,{cookie:guest});
+for(const route of ['thumbnail','images/entrance']){
+ const bytes=Buffer.from(await(await api('/api/guest/tours/'+apartment.id+'/'+route,200,{cookie:guest})).arrayBuffer());
+ assert.equal(bytes.includes(Buffer.from('synthetic-private-camera-note')),false);
+ assert.deepEqual(await inspectJpeg(new Blob([bytes])),{width:1774,height:887});
+}
 await api('/api/guest/tours/'+copy.id+'/images/entrance',404,{cookie:guest});
 await api('/api/staff/apartments',409,{...save,body:{...save.body,tour:{...tour,title:'Changed retry payload'}}});
 browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
@@ -152,6 +160,12 @@ await staff.route('**/*',async route=>{
  if(r.method()==='POST'&&r.url().endsWith('/api/staff/apartments')&&reply.ok&&lostReplies>0){lostReplies--;return route.fulfill({status:503,body:'connection interrupted after commit'});}
  return route.fulfill({status:reply.status,headers:Object.fromEntries(reply.headers),body});
 });
+await staff.goto(origin+'/staff');
+await staff.locator('details:has(#cleanup) > summary').click();
+staff.once('dialog',dialog=>dialog.accept());
+const cleanup=staff.waitForResponse(r=>r.url().endsWith('/api/staff/cleanup'));
+await staff.locator('#cleanup').click();
+assert.equal((await cleanup).status(),200);
 await staff.goto(origin+'/staff/editor/?apartment='+copy.id);
 const title=staff.locator('#guide-title');
 await staff.waitForFunction(()=>document.querySelector('#guide-title')?.value==='Six-room sample apartment');
@@ -181,8 +195,25 @@ await api('/api/staff/drafts/'+own.id,200,{cookie:editorCookie});
 await api('/api/staff/drafts/'+apartment.id,403,{cookie:editorCookie});
 await api('/api/staff/shares/'+share.id,200,{method:'DELETE',cookie});
 for(const suffix of ['/catalog','/tours/'+apartment.id+'/manifest','/tours/'+apartment.id+'/images/entrance'])await api('/api/guest'+suffix,401,{cookie:guest});
-await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+if(new URL(page.url()).pathname!=='/guest'){
+ try{await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));}
+ catch(error){if(!error.message.includes('Execution context was destroyed'))throw error;}
+}
 await page.waitForURL(origin+'/guest');
+// Reconnect a vault containing a retained and a withdrawn apartment. The
+// service's real authenticated catalog determines which encrypted record survives.
+await staff.evaluate(async ids=>{
+ const {openVault,seal,storage}=await import('/offline/offline-store.js');
+ const key=await openVault('Synthetic offline recovery check',true);
+ for(const id of ids)await storage('put',{id,photo:await seal(key,new Uint8Array([1,2,3]),id)},id);
+},[own.id,apartment.id]);
+await api('/api/staff/apartments/'+own.id,200,{cookie,method:'PATCH',body:{action:'remove',expectedVersion:1}});
+for(const suffix of ['tours/'+own.id+'/thumbnail','tours/'+own.id+'/images/entrance','offline/'+own.id+'/manifest'])await api('/api/staff/'+suffix,404,{cookie});
+await staff.goto(origin+'/offline/');
+await staff.waitForFunction(async id=>!(await(await import('/offline/offline-store.js')).storage('get',id)),own.id);
+assert.ok(await staff.evaluate(async id=>!!(await(await import('/offline/offline-store.js')).storage('get',id)),apartment.id));
+assert.deepEqual((await decryptBackup(encrypted,pw)).tour,tour);
+
 await page.unrouteAll({behavior:'wait'});await staff.unrouteAll({behavior:'wait'});
 await browser.close();browser=undefined;
 await mf.dispose();mf=new Miniflare(config);
@@ -190,7 +221,7 @@ const fresh=await login('owner');
 assert.deepEqual((await(await api(path,200,{cookie:fresh})).json()).tour,tour);
 for(const [id,original] of images){
  const persistedImage=await api('/api/staff/tours/'+apartment.id+'/images/'+id+'?version=1',200,{cookie:fresh});
- assert.deepEqual(Buffer.from(await persistedImage.arrayBuffer()),Buffer.from(await original.arrayBuffer()));
+ assert.deepEqual(Buffer.from(await persistedImage.arrayBuffer()),Buffer.from(cleanJpeg(new Uint8Array(await original.arrayBuffer()))));
 }
 console.log('PASS six images, six original byte comparisons, two drafts, ten doorway directions, lost-response replay, room retry, staff restriction, private publication and revocation. Output:',run);
 }finally{await browser?.close();await mf.dispose();}

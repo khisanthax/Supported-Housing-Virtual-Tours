@@ -1,5 +1,7 @@
 # Staff editor and guest sharing
 
+New Staff users start with no assigned units. Ask an Administrator to pick your units. Sharing, backup, and offline use need extra rights. Check every room and label before you publish.
+
 Open /staff on your approved pilot URL. Direct links to the editor also open staff sign-in if the session has ended. This deployment is a synthetic pilot.
 
 See [the pilot handoff](PILOT.md) for the six-step Fold 7 checklist, account onboarding and recovery, first approved apartment import, and backup restoration before publication. New `.shtour.zip` exports are password-encrypted; protect older plaintext `.shtour` files in approved storage.
@@ -77,7 +79,7 @@ New apartments have an empty grid. New JPEG/ZIP stitches appear only in the film
 
 **Undo** reverses up to 20 recent placements, moves, connector changes and doorway edits in the current editor session, saving each reversal as a new cloud revision. Reset supports immediate Undo. After a refresh, recent-action Undo is empty; **Restore Reset Checkpoint** restores the first pre-reset layout and navigation stored separately in the D1-backed draft. Later moves, saves and resets never overwrite this checkpoint. JPEG replacements and names remain current. If viewpoints were added or deleted, use the complete backup when the checkpoint no longer matches their IDs.
 
-Export a complete .shtour before substantial changes. Packages retain the checkpoint as well as the current layout and original JPEGs. The checkpoint contains layout/navigation only, not another image copy. It is staff-only metadata and is excluded from guest manifests. Both reset and restore retain stale-save protection.
+Export a complete .shtour before substantial changes. Packages retain the checkpoint as well as the current layout and cleaned JPEGs. The checkpoint contains layout/navigation only, not another image copy. It is staff-only metadata and is excluded from guest manifests. Both reset and restore retain stale-save protection.
 
 ## Direct room-to-doorway placement
 

@@ -1,3 +1,4 @@
+import {cleanDraft} from '../dist/tour-package.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -29,7 +30,7 @@ test('encrypted ZIP round-trips multiple apartments, exact metadata and every or
     const decipher=createDecipheriv('aes-256-gcm',key,Buffer.from(info.nonce,'hex'));
     decipher.setAAD(contents['encryption.json']);decipher.setAuthTag(contents['apartment.bin'].subarray(-16));
     const plain=Buffer.concat([decipher.update(contents['apartment.bin'].subarray(0,-16)),decipher.final()]);
-    assert.deepEqual(plain,Buffer.from(await packTour(draft).arrayBuffer()));key.fill(0);plain.fill(0);
+    assert.deepEqual(plain,Buffer.from(await packTour(await cleanDraft(draft)).arrayBuffer()));key.fill(0);plain.fill(0);
     assert.ok(!new TextDecoder().decode(contents['encryption.json']).includes(title));
     const restored=await decryptBackup(archive,password);
     assert.deepEqual(restored.tour,draft.tour);
@@ -60,4 +61,8 @@ test('cancelled exports yield no file, KDF input is bounded and incomplete priva
   await assert.rejects(encryptBackup(draft,'a'.repeat(1025)),/1024/);
   draft.tour.builder={version:1,unplaced:[],missing:[draft.tour.rooms[0].id]};draft.images.delete(draft.tour.rooms[0].id);
   const round=await decryptBackup(await encryptBackup(draft,password),password);assert.deepEqual(round.tour,draft.tour);assert.equal(round.images.size,draft.images.size);
+});
+
+test('oversize backup is refused before reading its bytes',async()=>{
+  await assert.rejects(decryptBackup({size:2**30,arrayBuffer(){assert.fail('should not allocate');}},password),/size limit/);
 });
