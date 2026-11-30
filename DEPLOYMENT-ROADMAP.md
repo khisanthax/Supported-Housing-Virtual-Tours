@@ -1,6 +1,6 @@
 # LevelTwo360 deployment roadmap
 
-**Phase 2.** Use the [six agency gates](docs/compliance/agency-packet.md). The old public template is on hold for real data. Verify the private candidate before owner approval. The Help Hub stays inactive.
+**Phase 2.** Use the [six agency gates](docs/compliance/agency-packet.md). The old public template is on hold for real data. The private candidate passed synthetic local and hosted checks. The owner must approve the revision before an agency installs it. The Help Hub stays inactive.
 
 ## New York agency privacy and security review · 30 November 2026
 
