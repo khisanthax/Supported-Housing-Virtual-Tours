@@ -1,5 +1,9 @@
 # Development log
 
+## Six-room acceptance and recovery · 30 November 2026
+
+- Intake on the installation branch based on 4d187cb (PR #52). Retrieved the owner-supplied synthetic ZIP from Drive. ZIP CRCs and all six manifest sizes, dimensions (1774 × 887), JPEG decodes and SHA-256 hashes passed. The generated rooms depict individual doors and openings, but a common surveyed floor plan is unavailable. Next: prepare reciprocal sample links, test recovery in a disposable local installation and record visual limitations. Help Hub inactive.
+
 ## Deployment-time setup key and website handoff Â· 20 November 2026
 
 Read-only checks on the isolated installation: the Worker overview showed **Visit â†—** and the full linked workers.dev hostname. Following Visit opened the website root and landed on **Set up LevelTwo360** at `/setup`. The previously observed successful recovery build printed the workers.dev URL and ended with **Success: Build completed**. The earlier button-only run failed during seed clone, so we have no evidence of a distinct fresh-install success page or its controls.
