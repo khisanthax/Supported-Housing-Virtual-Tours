@@ -108,7 +108,7 @@ try {
     assert.ok(other);
     const shareData={apartments:[id,other.id],expires:Date.now()+3600000,wordCount:3};
     assert.equal((await staffApi('shares','POST',shareData)).status(),400);
-    assert.equal((await staffApi('apartments/'+id,'PATCH',{action:'publish',expectedVersion:replaced.revision})).status(),200);
+    assert.equal((await staffApi('apartments/'+id,'PATCH',{action:'publish',privacyReviewed:true,expectedVersion:replaced.revision})).status(),200);
     const shareResponse=await staffApi('shares','POST',shareData);
     assert.equal(shareResponse.status(),201);
     const share=await shareResponse.json();

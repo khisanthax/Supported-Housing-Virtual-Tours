@@ -1,5 +1,7 @@
 # Staff offline tours
 
+A staff account needs offline access and the unit assignment. When the vault gets a valid catalog, it drops units you can no longer open. A confirmed sign-out or access denial clears this site’s vault. While disconnected, saved tours can last until local expiry.
+
 The Cloudflare Worker serves the installable staff app at `/offline/`. Sign in at `/staff` and choose **Available Offline**. The separate Node sharing prototype also supports this workflow over HTTPS or localhost.
 
 1. Use **Install app** when offered, or use the browser’s install menu. Set a separate device passphrase of at least 16 characters and keep it safe. The app cannot recover it.

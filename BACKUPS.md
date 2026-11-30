@@ -1,6 +1,6 @@
 # Encrypted apartment backups
 
-**Photo privacy.** A backup keeps the exact photo you put in. It can include where and when the photo was taken. Keep backups private. Cloud guest views use a separate copy without camera tags. A backup restore keeps the source photo and the room links. Gallery cleanup cannot erase backup files you already saved.
+**Photo privacy.** New apartment backups keep clean photos. An old backup may hold GPS or camera tags. Importing it makes a clean draft. The original backup file stays as it was. Full site backups can hold old data. Store them in a safe place.
 
 In the Gallery, open **Manage apartment → Export .shtour**, or choose **Export Backup** in the editor. Enter and confirm a unique backup password of at least 12 characters. **Encrypt and Download** creates a named, dated `.shtour.zip`. Store the file in agency-approved backup storage, rename it with an apartment reference/date if appropriate, and keep the password separately in approved secure storage. The app cannot recover a lost password. Do not reuse staff login passwords or guest phrases.
 
@@ -20,7 +20,7 @@ Passwords are never sent to Cloudflare, analytics or logs, saved in browser stor
 
 ## Coverage and recovery
 
-A package preserves original JPEG bytes, names, viewpoints, starting room, grid, arrows, connections and applicable draft/recovery metadata. Deliberately incomplete private drafts remain incomplete on restoration; they are not silently published. Packages do **not** include staff accounts/passwords, role policies, apartment identity assignments, guest invitations/permissions, audit history, server secrets or a complete publication/version history. A new restore receives a new apartment identity and no transferred invitations.
+A new package preserves cleaned JPEG bytes, names, viewpoints, starting room, grid, arrows, connections and applicable draft/recovery metadata. Deliberately incomplete private drafts remain incomplete on restoration; they are not silently published. Packages do **not** include staff accounts/passwords, role policies, apartment identity assignments, guest invitations/permissions, audit history, server secrets or a complete publication/version history. A new restore receives a new apartment identity and no transferred invitations.
 
 Export after meaningful editing and before replacement/removal; retain several dated generations under agency policy and rehearse a restore into a separate private apartment. Keep passwords separately accessible to authorized recovery staff. Full disaster recovery also requires private D1 exports, retained immutable KV JPEGs and securely held deployment secrets/configuration; see [deployment](DEPLOYMENT.md) and [recovery](RECOVERY.md). A KV key inventory alone is not a photo backup. No backup, plaintext credentials or real agency photographs belong in public GitHub.
 
@@ -28,7 +28,7 @@ Export after meaningful editing and before replacement/removal; retain several d
 
 The export dialog suggests a sanitized apartment label and lets you replace it. A UTC date/time and random suffix avoid common filename collisions. Filenames remain visible outside encryption: use a generic reference when a title is sensitive. Sanitization removes paths and obvious contact/secret assignments but cannot recognize every sensitive name. Passwords are never used in filenames. Existing encrypted archive contents/parameters and legacy `.shtour` compatibility are unchanged.
 
-Migration Center provides local thumbnail previews, password validation, selected-only imports and per-file retry into new private apartments. It preserves tour metadata and exact original JPEG bytes; it does not transfer staff/guest permissions, publication or server history. No content uploads until confirmation. Capacity, conflicts or interrupted imports do not alter an existing guest tour. See STAFF.md and DISTRIBUTION.md.
+Migration Center provides local thumbnail previews, password validation, selected-only imports and per-file retry into new private apartments. It preserves tour metadata and cleaned JPEG bytes; it does not transfer staff/guest permissions, publication or server history. No content uploads until confirmation. Capacity, conflicts or interrupted imports do not alter an existing guest tour. See STAFF.md and DISTRIBUTION.md.
 
 ## Local Only projects
 

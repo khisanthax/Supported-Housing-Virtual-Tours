@@ -19,8 +19,8 @@ function orientation(payload) {
   return 0;
 }
 
-export function guestJpeg(bytes) {
-  const invalid=()=>{throw Error('This photo cannot be prepared for guest viewing.');};
+export function cleanJpeg(bytes) {
+  const invalid=()=>{throw Error('Use a complete, standard stitched JPEG.');};
   if(bytes[0]!==255 || bytes[1]!==216)invalid();
   const output=new Uint8Array(bytes.length);
   let pos=2, used=2, scans=0;

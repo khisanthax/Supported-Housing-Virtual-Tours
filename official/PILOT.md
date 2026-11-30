@@ -24,8 +24,8 @@
 
 1. Ask your agency who may take photos and who may see them. Start with an empty unit. Turn off location tags and photo sync on the camera.
 2. Check each room for faces, mail, screens, keys, and house numbers. Check mirrors too. Use a plain room name. A hidden tag filter cannot hide what is in the picture.
-3. Open both the guest thumbnail and the tour. Check the color, room names, and each door. The guest gets a copy with hidden camera tags removed. The app keeps the full staff photo for backups. If a guest photo fails to open, export a standard 2:1 JPEG and replace it in a draft. Check it before you publish.
-4. Store backups in the place your agency chose. Keep the password in a separate safe place. Staff files, offline copies, and old backups may still have location tags. Check who can open them.
+3. Open both the guest thumbnail and the tour. Check the color, room names, and each door. The guest gets a copy with hidden camera tags removed. New staff uploads and apartment backups use the clean photo. If a guest photo fails to open, export a standard 2:1 JPEG and replace it in a draft. Check it before you publish.
+4. Store backups in the place your agency chose. Keep the password in a separate safe place. Older staff files, offline copies, and backups may still have location tags. Check who can open them.
 5. To take a tour down, unpublish it and revoke its links. Export a backup first if your records lead asks for one. Remove the apartment only when you have approval. Run **Clean up unused storage**. It works in small batches. It keeps photos still in use. A photo must be more than a day old before it can be cleared. This clock starts at upload. Older files with no date get a date at cleanup.
 6. Check the backup folder and any phones that saved the tour. Cleanup leaves separate copies, share records, and activity logs in place. Follow your agency's rules for keeping or deleting them. After a restore, check old links before you open the site.
 

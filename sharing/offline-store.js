@@ -21,6 +21,23 @@ export async function storage(operation, ...args) {
     tx.onabort = () => reject(tx.error || new Error('Offline storage transaction failed.'));
   });
 }
+// Read keys only. Dropping a cached copy never removes the shared apartment.
+export async function removeUnavailable(ids) {
+  const allowed=new Set(ids);
+  const db=await database();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('vault','readwrite'),store=tx.objectStore('vault');
+    const keys=store.openKeyCursor();
+    keys.onsuccess=()=>{
+      const cursor=keys.result;
+      if(!cursor)return;
+      if(cursor.key!=='settings'&&!allowed.has(cursor.key))store.delete(cursor.key);
+      cursor.continue();
+    };
+    tx.oncomplete=resolve;
+    tx.onabort=()=>reject(tx.error||Error('Could not update offline access.'));
+  });
+}
 export async function deriveKey(passphrase, salt) {
   const material = await crypto.subtle.importKey('raw', encode.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:600000, hash:'SHA-256'}, material,

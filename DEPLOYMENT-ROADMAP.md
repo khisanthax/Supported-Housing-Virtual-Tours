@@ -1,5 +1,19 @@
 # LevelTwo360 deployment roadmap
 
+**Phase 2.** Use the [six agency gates](docs/compliance/agency-packet.md). The old public template is on hold for real data. The private candidate passed synthetic local and hosted checks. The owner must approve the revision before an agency installs it. The Help Hub stays inactive.
+
+## New York agency privacy and security review · 30 November 2026
+
+**Synthetic rehearsal may proceed. Real apartment photography and client invitations remain on hold pending agency gates.** Earlier Workers Free acceptance establishes technical feasibility. Approval for a particular agency, location, data class and audience requires separate evidence.
+
+| Priority | Next work | Evidence to close |
+| --- | --- | --- |
+| P0 before real units | Verify premises authority, neutral labels, approved images and manifests, separate installation and selected staff scopes. Approve vendor/program terms, monitored devices, disposal, incident response and recovery. | Agency and independent technical reviewer complete [G01–G06](docs/compliance/pilot.md). In both reviewed builds original GPS reached an authorized guest, and the ordinary Gallery cleanup request failed. A tested operator alternative can cover the cleanup gate. |
+| P1 before production | Enforce sanitized media and allowlisted manifests across imports, repair the ordinary cleanup workflow, update the vendored ZIP reader, bound external sharing, verify privileged access, log review, retention and patch cadence. | [Security matrix](docs/compliance/matrix.md) and [remediation roadmap](docs/compliance/remediation.md) specify scope, effort, owner and acceptance. |
+| P2 and P3 | Maintain a small risk register, dependency inventory and independent review cycle. Scope formal assurance only when procurement warrants it. | Record review dates and agency-specific requirements. |
+
+The [agency review packet](docs/compliance/README.md) covers the candidate and the separately pinned distribution template. Centrally operated or pooled service requires a separate decision. Keep the agency’s actual evidence in its restricted system.
+
 **Status on 22 November 2026.** Option A completed hosted acceptance for the limited Workers Free pilot. The owner deferred Workers Paid testing. The design and evaluation notes below record the original plan. For current instructions and evidence, use the [agency installation guide](official/README.md) and [pilot checklist](official/PILOT.md).
 
 Decision of 20 November 2026. **Option A, Cloudflare’s official Deploy button, is the priority for evaluation. Option B, the custom OAuth installer in draft PR #51, is deferred and available for future development.** The existing Wrangler installation procedure remains the documented route. Public Option A distribution awaits the acceptance work below.
