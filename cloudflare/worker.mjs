@@ -405,7 +405,7 @@ async function route(request,env,privateStaffOnly,diag=null) {
       if(!passwordAccounts)fail(503,'UAC requires independent staff accounts.');
       requestPrincipal=await createPolicyStore(db).principal(account);
       let input=['POST','PATCH','PUT'].includes(method)&&!['/api/staff/photos','/api/staff/sign-out','/api/staff/cleanup'].includes(path)?await json(request.clone()):{};
-      if(path==='/api/staff/photos'&&url.searchParams.get('purpose')==='uploads')input={purpose:'uploads',apartment:url.searchParams.get('apartment')};
+      if(path==='/api/staff/photos')input={purpose:url.searchParams.get('purpose'),apartment:url.searchParams.get('apartment')};
       const rule=await enforceStaffRequest(requestPrincipal,method,path,input,async share=>(await all('SELECT apartment FROM permissions WHERE share=?',share)).map(r=>r.apartment));
       if(method==='GET'&&!effectivePermission(requestPrincipal,'apartment.private.view').allowed)for(const apartment of rule.apartments??[]){if(await one('SELECT 1 FROM versions WHERE apartment=? AND available<? AND NOT EXISTS(SELECT 1 FROM apartment_visibility WHERE apartment=?) LIMIT 1',apartment,draftOnly,apartment))fail(403,'Private published viewing is not permitted.');}
 

@@ -4,6 +4,21 @@
 
 **Decision scope.** P0 blocks an agency pilot using real apartment content until the stated control or a tested alternative is accepted. P1 is required before production adoption. P2 is a recommended improvement. P3 is optional longer-term work. A synthetic evaluation may be used to close P0 items. Severity reflects plausible harm to people, confidentiality or availability in the named scenario. Complexity is estimated effort: S is hours to two working days, M is several days to two weeks, L is multi-party or architectural work. Legal/procurement lead time can exceed engineering effort. References E01–E11 are in the [verification record](evidence.md).
 
+## Current remediation decision
+
+Read the older findings below as the baseline. The current [gate evidence](evidence.md#phase-2-verification) records which controls were observed and which require an agency decision.
+
+| Original finding | Disposition for the small staff-led pilot |
+| --- | --- |
+| G01, F15 | Intake, private draft import, protected guest rendering, encrypted apartment exports and restored storage clean hidden metadata. Staff must review visible content and labels for each revision. |
+| G02, F13, F16 | Separate local agency installation and recovery tested. The public template has the old ZIP reader. Approve the staged release, verify the agency's live bindings, and keep each agency separate. A central multi-agency service is outside this review. |
+| G03, F08, F09, F12 | Default Staff starts with empty scope. Separate grants govern sharing, backups and offline downloads. Revocation is server-side; offline limits, managed device controls, recipient verification and provider MFA require agency action. Native staff MFA, guaranteed recipient identity and a mandatory short guest lifetime are not verified controls. Initial real showings must remain staff-led unless separately approved. |
+| G04, F14 | Legal authority, vendor agreements, region, property rights and program requirements require agency approval. |
+| G05, F10 | Cleanup, grace and withdrawal tested. Export folders, offline devices, audit retention and provider recovery copies need a named records owner. No automatic global purge or legal-hold system was added. |
+| G06, F11 | Clean restore to private drafts tested. Site-specific recovery, incident response times and independent operator witnessing remain open. |
+| F07 | Patched bundled ZIP reader verified by byte hash, served artifact check and archive regressions. |
+| F17, F18 | Maintainer tests are reproducible. Independent review and any requested certification remain separate. |
+
 ## Pilot and production decisions
 
 | ID / requirement | Source | Applicability | Existing implementation | Verification evidence | Gap or harm | Risk | Remediation and acceptance | Effort | Before real pilot? |

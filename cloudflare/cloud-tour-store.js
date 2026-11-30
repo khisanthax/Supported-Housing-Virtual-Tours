@@ -54,7 +54,7 @@ async function performSaveDraft({ tour, images }, revision, progress = () => {},
     if (photo?.blob !== blob) {
       progress('Uploading ' + tour.rooms.find(item => item.id === room).name + ' (' + (uploaded.size + 1) + ' of ' + images.size + ')…');
       if (!uploadKeys.has(blob)) uploadKeys.set(blob, newKey());
-      const result = await request('photos'+(options.purpose==='uploads'?'?purpose=uploads&apartment='+apartment:''), { method: 'POST', headers: { 'Content-Type': 'image/jpeg','Idempotency-Key':uploadKeys.get(blob),...options.trace?.headers() }, body: new Blob([cleanJpeg(new Uint8Array(await blob.arrayBuffer()))],{type:"image/jpeg"}) });
+      const result = await request('photos'+(options.purpose==='uploads'?'?purpose=uploads&apartment='+apartment:apartment?'?apartment='+encodeURIComponent(apartment):''), { method: 'POST', headers: { 'Content-Type': 'image/jpeg','Idempotency-Key':uploadKeys.get(blob),...options.trace?.headers() }, body: new Blob([cleanJpeg(new Uint8Array(await blob.arrayBuffer()))],{type:"image/jpeg"}) });
       photo = { blob, id: result.id };
       savedPhotos.set(room, photo);
     }

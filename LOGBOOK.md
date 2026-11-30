@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 — Phase 2 withdrawal and template checks
+
+Browser acceptance removed a synthetic apartment, denied thumbnail/image/offline routes, refreshed an encrypted vault and verified that the missing unit was removed while another download and a saved encrypted archive survived. The legacy standalone editor now cleans saved drafts too. Staff binary uploads for an existing draft carry the apartment ID. Untargeted uploads require create permission. Added a repeatable pilot-gates runner and served-asset hash check. The patch check rejected the old public template at 7742731, as expected. A separate unpublished template copy preserved the legal notices and passed isolated Workers/D1/KV and Chromium acceptance. No live release or change to the public template. Current gate dispositions are in docs/compliance/matrix.md. Next: run the final combined harness against the fully assembled candidate and submit draft review.
+
 ## 2026-11-30 — Phase 2 release verification and staff packet (after e40b8bf)
 
 Added typed photo/manifest round trips, actual vendor bundle hash, oversized input rejection, privacy-confirmation denial, first-login restrictions and a tagged legacy image in the restore drill. Updated the six agency gates, staff packet, backup guide and roadmap. 112 regression tests passed; 22 Local Only browser checks and its encrypted Migration Center import passed using synthetic data. The local six-room test checks the sanitized source on restart. Added a local-only template rehearsal helper that keeps the approved template tree unchanged. Next: verify the staged package and complete the matrix with the results.

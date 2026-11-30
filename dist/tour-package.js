@@ -141,12 +141,20 @@ export function removeConnection(tour, from, index) {
   from.links.splice(index, 1);
 }
 
+const cleanedPhotos=new WeakMap();
 export async function cleanDraft(draft) {
   validateDraft(draft);
   const images=new Map();
   for(const [id,photo] of draft.images){
-    await inspectJpeg(photo);
-    images.set(id,new Blob([cleanJpeg(new Uint8Array(await photo.arrayBuffer()))],{type:'image/jpeg'}));
+    let clean=cleanedPhotos.get(photo);
+    if(!clean){
+      const bytes=new Uint8Array(await photo.arrayBuffer());
+      inspectJpegBytes(bytes);
+      clean=new Blob([cleanJpeg(bytes)],{type:'image/jpeg'});
+      cleanedPhotos.set(photo,clean);
+      cleanedPhotos.set(clean,clean);
+    }
+    images.set(id,clean);
   }
   return {tour:cleanTour(draft.tour),images};
 }

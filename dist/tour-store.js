@@ -1,3 +1,4 @@
+import {cleanDraft} from './tour-package.js';
 const NAME = 'supported-housing-tour-editor';
 let database;
 
@@ -25,7 +26,8 @@ export async function loadDraft() {
   });
 }
 
-export async function saveDraft(draft, expectedRevision) {
+export async function saveDraft(input, expectedRevision) {
+  const draft=await cleanDraft(input);
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('drafts', 'readwrite');

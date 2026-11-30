@@ -200,6 +200,20 @@ if(new URL(page.url()).pathname!=='/guest'){
  catch(error){if(!error.message.includes('Execution context was destroyed'))throw error;}
 }
 await page.waitForURL(origin+'/guest');
+// Reconnect a vault containing a retained and a withdrawn apartment. The
+// service's real authenticated catalog determines which encrypted record survives.
+await staff.evaluate(async ids=>{
+ const {openVault,seal,storage}=await import('/offline/offline-store.js');
+ const key=await openVault('Synthetic offline recovery check',true);
+ for(const id of ids)await storage('put',{id,photo:await seal(key,new Uint8Array([1,2,3]),id)},id);
+},[own.id,apartment.id]);
+await api('/api/staff/apartments/'+own.id,200,{cookie,method:'PATCH',body:{action:'remove',expectedVersion:1}});
+for(const suffix of ['tours/'+own.id+'/thumbnail','tours/'+own.id+'/images/entrance','offline/'+own.id+'/manifest'])await api('/api/staff/'+suffix,404,{cookie});
+await staff.goto(origin+'/offline/');
+await staff.waitForFunction(async id=>!(await(await import('/offline/offline-store.js')).storage('get',id)),own.id);
+assert.ok(await staff.evaluate(async id=>!!(await(await import('/offline/offline-store.js')).storage('get',id)),apartment.id));
+assert.deepEqual((await decryptBackup(encrypted,pw)).tour,tour);
+
 await page.unrouteAll({behavior:'wait'});await staff.unrouteAll({behavior:'wait'});
 await browser.close();browser=undefined;
 await mf.dispose();mf=new Miniflare(config);

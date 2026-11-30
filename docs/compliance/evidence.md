@@ -25,3 +25,26 @@
 Use fresh disposable resources and invented content. Install the agency’s pinned release and migration set. Record only revision, procedure, expected/observed status, counts, date and witness in an agency-private record. For photo intake, compare a tagged synthetic input, its approved clean derivative and the output an authorized viewer receives. Inspect embedded tags and the picture itself. For cleanup, track the draft, old versions, media, audit residue, offline copy and restore point separately. Close each pilot gate against its evidence and named owner.
 
 Full test output, browser profiles, recovery keys, files and infrastructure IDs do not belong in the public repository. This assessment did not include provider-side forensic erasure, account policy attestation, contractual review by agency counsel, a full third-party penetration test or certification.
+
+## Phase 2 verification
+
+The baseline table above describes the public template at 7742731 and the pre-remediation pilot. The following checks apply to the separate remediation branch. No resident or agency content was used.
+
+| Gate | Independent observations | Still needs an agency witness |
+| --- | --- | --- |
+| G01 | ZIP, legacy package and encrypted import pass through the shared JPEG and manifest filters. Synthetic hidden tag bytes did not survive import, storage, backup or guest reads. The existing decoding tables, compressed image scans and basic orientation remain. Authenticated guest manifests drop editor state. Publishing without a review response was denied. | Check the actual photographs, titles and descriptions. Location can still be inferred from visible details. |
+| G02 | Guard tests check active deployment and binding identity. Two separate local Cloudflare runtimes exercised setup, login, restored isolation and refusal of an occupied destination. The template rehearsal starts with the approved public tree, retains its notices and builds in a fresh directory. | Check the installed commit, live binding IDs, account ownership, origin, subscription, and backup custody. |
+| G03 | Default Staff had no assigned units or offline access. Explicit grants retain apartment scope. Direct image, staff administration, guest revocation, disabled sessions and cross-installation session denial were tested. | Approve named staff, their units, devices and actual recipient channels. |
+| G04 | Software has no legal sign-off. No client registration, referral, or health data fields were added. | Counsel and the program owner decide authority, contracts and site restrictions. |
+| G05 | Ordinary Gallery confirmation reached cleanup. Tests checked referenced photos, upload age, removal markers, records on disk, blocked thumbnails and a withdrawn apartment disappearing from an encrypted IndexedDB vault on reconnect. An unrelated vault record and a previously saved export survived. Offline shell cache accepts only named application assets. | Check each phone, export folder, provider recovery window, legal hold and approved disposal date. |
+| G06 | Full recovery used a separate empty store and a tagged legacy source. Photos were cleaned, D1 byte counts updated, and the old store retained. On reopen, old guest codes failed and every restored version was a draft. Retry and wrong-destination checks passed. Apartment restoration also creates a private draft. | Verify the roster against current staff and the withdrawal list. Witness recovery and practice both incident scenarios. |
+
+Run the release checks from the maintainer checkout with Node 24, locked dependencies, Chromium, the approved six-room sample ZIP and a local copy of the approved template. Use an empty output path for the candidate:
+
+```powershell
+python official/rehearse-template.py PATH_TO_TEMPLATE NEW_CANDIDATE_DIRECTORY
+npm ci --prefix NEW_CANDIDATE_DIRECTORY
+node official/pilot-gates.mjs PATH_TO_SYNTHETIC_ZIP NEW_CANDIDATE_DIRECTORY
+```
+
+The command runs local tests only. Store its synthetic output privately. The served-bundle check rejects the published 7742731 template. A passing candidate does not change the public install link.

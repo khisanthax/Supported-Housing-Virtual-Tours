@@ -1,3 +1,4 @@
+import {removeUnavailable} from './offline-store.js';
 import { validateApartment, validateDimensions } from './tour-data.js';
 import { labelFor, openVault, seal, sealJSON, storage, unseal, unsealJSON } from './offline-store.js';
 
@@ -80,15 +81,12 @@ export async function startOffline(showTour, closeTour) {
         connection = 'Online · Staff authenticated';
         if(!Array.isArray(catalog))throw Error('Invalid offline catalog.');
         if (active && !catalog.some(item=>item.id===active.id)) locked();
-        for(const record of await storage('getAll')){
-          if(check!==checkNumber)return;
-          if(record.id&&!catalog.some(item=>item.id===record.id))await storage('delete',record.id);
-        }
+        await removeUnavailable(catalog.map(item=>item.id));
       }
       else {
         connection = [401,403].includes(response.status) ? 'Online · Staff sign-in required' : 'Online · Service unavailable';
         locked();
-        if(response.status===403)await storage('clear');
+        if([401,403].includes(response.status))await storage('clear');
       }
     } catch (error) {
       if (check !== checkNumber) return;
