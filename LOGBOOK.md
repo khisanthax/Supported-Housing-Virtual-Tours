@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 Staged hosted candidate and restored apartment
+
+After 04949cd, staged a candidate without traffic on each named disposable installation. The version-specific Cloudflare API inherited only the verified rollback revision's bindings; compared binding names, types, resource IDs, variable settings and ownership before activation. Used the original abfe8de acceptance bundle and compared downloaded module bytes exactly, and matched all 91 generated assets against the Cloudflare upload manifest. Confirmed both active version IDs after activation; neither has a Help Hub binding. On the first host, six authenticated JPEG uploads and replayed create produced one apartment. Exported its actual cloud data into an encrypted .shtour.zip and restored the entire tour as a new private apartment on the second host. All six fetched JPEGs matched originals on both hosts. Wrong password, cross-site session denial and staff role checks passed. Next: real browser navigation, interruption handling, revocation, retained-data and edge telemetry checks.
+
 ## 2026-11-30 Hosted deployment guard and rollback
 
 Following b39bed5, the additive draft receipt migration was applied to the first disposable target. Wrangler inherited dormant support bindings from the latest uploaded settings rather than the active rollback revision. The candidate contains no Help Hub implementation. The binding postcheck rejected it before fixture testing. Restored the recorded baseline to 100% and verified it through the versions API. The second installation remained at its baseline. Next: stage without traffic and inspect the complete effective binding set before activation. Private version IDs are in operator evidence.
