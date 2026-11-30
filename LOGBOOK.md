@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-11-30 — Hosted full-installation recovery passed (PR #54)
+
+The corrected maintenance helper (d1faf34) restored a verified nine-image encrypted backup into a separately verified empty D1/KV pair on the second disposable Worker. Repeating the same restore succeeded. Compared all nine image payloads and the versions, draft receipts, photos, staff accounts, shares and permission rows. A fresh staff login opened the six-room draft. Finally, verified that the original disposable deployment, storage bindings and installation identity were back in service. The recovery storage and fixtures are retained. No production or distribution template deployment was made.
+
+Physical handset acceptance still requires interacting with the six-room fixture on the phone. On the disposable staff page, open the six-room sample, tap each doorway and return, pinch and pan, and enter/leave fullscreen folded and unfolded. Download the sample under Available Offline, wait for Ready Offline, close the app, reopen in airplane mode, navigate rooms, then reconnect and verify the online status. Record handset/browser and any failing room or action.
+
 ## 2026-11-30 — Six-room rehearsal, restore visibility and physical Fold connection (PR #54)
 
 The first full-installation rehearsal correctly kept the destination closed when an earlier negative KV read outlasted the helper's short retry window. The helper now uploads all images before a second bounded byte-verification pass. A delayed-read regression and the local Option A acceptance (including Chromium at 390 px) passed. Updated the maintenance runbook with source and destination receipt selection. Prior guarded-deployment evidence is in commit 49abc09.
