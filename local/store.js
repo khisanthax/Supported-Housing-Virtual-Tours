@@ -1,4 +1,4 @@
-import { validateDraft, inspectJpeg } from "../dist/tour-package.js";
+import { cleanDraft, validateDraft, inspectJpeg } from "../dist/tour-package.js";
 import { blankApartment } from "../dist/builder-data.js";
 import {
   enablePanorama,
@@ -48,8 +48,8 @@ const canonical = (value) =>
             .map((k) => [k, canonical(value[k])]),
         )
       : value;
-export async function prepareDraft(draft) {
-  validateDraft(draft);
+export async function prepareDraft(input) {
+  const draft=await cleanDraft(input);
   const json = JSON.stringify(draft.tour);
   if (new TextEncoder().encode(json).length > 128 * 1024)
     throw fault(

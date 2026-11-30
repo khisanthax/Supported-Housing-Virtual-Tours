@@ -43,7 +43,7 @@ for (const name of common) {
   await copy('dist/'+name,'staff/editor/'+name);
   await copy('dist/'+name,'offline/'+name);
 }
-for (const name of ['editor.css','tour-package.js','room-grid-ui.js','doorway-data.js','encrypted-backup.js','backup-ui.js','vendor/backup-crypto.js','uploads-data.js','operation-trace.js','backup-name.js','editor-contract.js']) await copy('dist/'+name,'staff/editor/'+name);
+for (const name of ['editor.css','private-tour.js','photo-privacy.js','tour-package.js','room-grid-ui.js','doorway-data.js','encrypted-backup.js','backup-ui.js','vendor/backup-crypto.js','uploads-data.js','operation-trace.js','backup-name.js','editor-contract.js']) await copy('dist/'+name,'staff/editor/'+name);
 await put('staff/editor/legacy.html',await readFile(new URL('staff/editor/index.html',output)));
 let guidedIndex=await readFile(new URL('staff/editor/index.html',output),'utf8');
 await put('staff/editor/index.html',guidedIndex.replace('<body>','<body data-guided="true">').replace('</head>','<link rel="stylesheet" href="guided-editor.css"></head>'));
@@ -68,7 +68,7 @@ await put('staff/editor/tour-editor.js',"import { importBatch } from './batch-dr
   .replace('Saved on this device.','Saved to the cloud.')
   .replace('Draft saved on this device. Export a backup to move or keep a copy.','Cloud draft saved. Return to the staff catalog to publish.')
   .replace('Backup imported and saved on this device.','Backup imported and saved as a cloud draft.'));
-for (const name of ['staff.html','staff-login.html','guest.html','staff.js','staff-login.js','guest.js','sharing.css']) {
+for (const name of ['request-recovery.js','staff.html','staff-login.html','guest.html','staff.js','staff-login.js','guest.js','sharing.css']) {
   let content = await readFile(new URL('sharing/'+name,root),'utf8');
   if (name === 'staff-login.html') content = content
     .replace('<label>Staff passphrase', '<label id="username-field" hidden>Username<input name="username" maxlength="64" autocomplete="username" disabled></label><label id="password-field">Staff passphrase')
@@ -146,7 +146,7 @@ $('create').onclick`)
       .replace("$('choices').replaceChildren(...data.apartments.map", "$('choices').replaceChildren(...data.apartments.filter(a=>a.published).map")
       .replace("$('create').onclick", `$('cleanup').onclick=()=>operate(async()=>{
     if(!confirm('Remove old revisions and unused JPEGs? Export any backups you want to keep first.')) return;
-    const result=await api('cleanup','POST');
+    const result=await api('cleanup','POST',{});
     say('Cleaned up '+result.versions+' old revisions and '+result.photos+' unused JPEGs.');
   });
   $('create').onclick`)
@@ -172,7 +172,8 @@ $('create').onclick`)
       const button=el('button',label,action==='remove'?'danger':'secondary');
       button.onclick=()=>operate(async()=>{
         if(action==='remove' && !confirm('Remove this apartment and hide it from all guest links? Export a backup first if needed.')) return;
-        await api('apartments/'+a.id,'PATCH',{action,expectedVersion:a.version});
+        if(action==='publish' && !confirm('I checked all rooms and labels for names, people, mail, and addresses. Publish?'))return;
+        await api('apartments/'+a.id,'PATCH',{action,expectedVersion:a.version,privacyReviewed:action==='publish'});
         await refresh();
         say({publish:'Publication requested. New images may take about a minute to appear.',
           remove:'Apartment removed.',unpublish:'Apartment unpublished.',
@@ -238,3 +239,4 @@ for(const path of ['sharing/gallery.html','sharing/staff.html','staff/editor/ind
 await put('sharing/staff.js',"import {getAccess,applyAccess} from '/sharing/access-ui.js';\nconst access=await getAccess();\n"+await readFile(new URL('sharing/staff.js',output),'utf8'));
 
 for(const path of ['sharing/gallery.html','sharing/uac.html','sharing/staff-accounts.html'])await put(path,(await readFile(new URL(path,output),'utf8')).replace('<main>','<main><nav class="actions"><a href="/staff/migration">Migration Center</a> · <a href="/staff/help">Help</a>'+(path==='sharing/uac.html'?'<a href="/staff/diagnostics">Diagnostics</a>':'<a data-diagnostics href="/staff/diagnostics" hidden>Diagnostics</a>')+'</nav>'));
+for (const name of ['setup.html','setup.js','setup.css']) await copy('official/'+name,'official/'+name);

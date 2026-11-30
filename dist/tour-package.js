@@ -7,13 +7,18 @@ export const MAX_IMAGE = 40 * 1024 * 1024;
 export const MAX_TOTAL = 160 * 1024 * 1024;
 const MAX_MANIFEST = 128 * 1024;
 const MAGIC = 'SHTOUR01';
+import {cleanJpeg} from './photo-privacy.js';
+import {cleanTour} from './private-tour.js';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 export async function inspectJpeg(blob) {
   if (!(blob instanceof Blob) || blob.size < 4 || blob.size > MAX_IMAGE) throw new Error('Each JPEG must be under 40 MB.');
   // Scan segment headers without decoding a potentially oversized image.
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return inspectJpegBytes(new Uint8Array(await blob.arrayBuffer()));
+}
+
+export function inspectJpegBytes(bytes) {
   if (bytes[0] !== 255 || bytes[1] !== 216) throw new Error('Choose a stitched JPEG image.');
   for (let i = 2; i + 3 < bytes.length;) {
     if (bytes[i++] !== 255) break;
@@ -136,6 +141,24 @@ export function removeConnection(tour, from, index) {
   from.links.splice(index, 1);
 }
 
+const cleanedPhotos=new WeakMap();
+export async function cleanDraft(draft) {
+  validateDraft(draft);
+  const images=new Map();
+  for(const [id,photo] of draft.images){
+    let clean=cleanedPhotos.get(photo);
+    if(!clean){
+      const bytes=new Uint8Array(await photo.arrayBuffer());
+      inspectJpegBytes(bytes);
+      clean=new Blob([cleanJpeg(bytes)],{type:'image/jpeg'});
+      cleanedPhotos.set(photo,clean);
+      cleanedPhotos.set(clean,clean);
+    }
+    images.set(id,clean);
+  }
+  return {tour:cleanTour(draft.tour),images};
+}
+
 export function packTour(draft) {
   const { tour, images } = validateDraft(draft);
   const manifest = encoder.encode(JSON.stringify({ version: 1, tour, sizes: tour.rooms.map(room => images.get(room.id)?.size ?? 0) }));
@@ -167,8 +190,7 @@ export async function unpackTour(blob) {
   }
   if (offset !== blob.size) throw new Error('The package contains unexpected extra data.');
   const draft = validateDraft({ tour, images });
-  for (const image of images.values()) await inspectJpeg(image);
-  return draft;
+  return cleanDraft(draft);
 }
 
 export function deleteRoom(draft, id) {

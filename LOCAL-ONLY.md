@@ -1,5 +1,7 @@
 # Virtual Tours · Local Only
 
+New saves and backups use clean photo bytes. To retire a tagged local history, export a clean backup, restore as a new project, check it, then follow your records rules for the old copy.
+
 Local Only uses the **same current four-step guided editor and Marzipano viewer** as the online edition. It is a separate, single-device app: no login, accounts, guest links, collaboration, server database, automatic migration or synchronization. Nothing publishes to Cloudflare. Desktop editing is recommended; phone and tablet viewing is supported. No paid service is required. No public release or distribution license is selected by this implementation.
 
 ## Windows installation
