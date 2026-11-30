@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 Hosted deployment guard and rollback
+
+Following b39bed5, the additive draft receipt migration was applied to the first disposable target. Wrangler inherited dormant support bindings from the latest uploaded settings rather than the active rollback revision. The candidate contains no Help Hub implementation. The binding postcheck rejected it before fixture testing. Restored the recorded baseline to 100% and verified it through the versions API. The second installation remained at its baseline. Next: stage without traffic and inspect the complete effective binding set before activation. Private version IDs are in operator evidence.
+
 ## 2026-11-30 Hosted six-room rehearsal preflight
 
 PR #54 application revision abfe8de. Checked the two previously authorized private inventory entries against the active Cloudflare versions, their own D1, KV, StaffLogin Durable Object and the persisted installation IDs and origins. Read back both rollback versions and retained them privately. Each installation has one pre-existing version and neither has an active restore lock or Help Hub binding. Historical dashboard evidence confirms Free for this account; the current token cannot read billing subscriptions (403). Both installations are occupied. Apartment-level restore into a new record is safe; an installation-wide overwrite is prohibited. Next: additive migration and synthetic hosted acceptance only.
