@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 — Backup reader advisory (PRs #52, #54 and #55)
+
+Reviewed the installation, hosted recovery and privacy findings. The vendored browser reader calls unzipSync before backup authentication, so CVE-2026-45820 applies. Rebuilt dist/vendor/backup-crypto.js with the fixed fflate 0.8.3 release, the same AES wrapper and pinned build tool; recorded the registry integrity and bundle hash in BACKUP-LIBRARIES.md. All three encrypted backup test groups passed, including incorrect passwords, damaged files and interrupted export. No template update. Next: protect guest image delivery and fix Gallery cleanup.
+
 ## 2026-11-30 — Physical Galaxy Z Fold 7 six-room rehearsal (PR #54)
 
 On the SM-F966U1 running Android 17, wireless ADB and a separate 1080 × 2520 virtual display exercised the disposable root rehearsal. Staff signed in, opened the Gallery, changed the six-room private draft title, reloaded it and restored its original title (two revisions). The encrypted download reached Ready Offline at 1.31 MB. With that Chrome target disconnected through DevTools, the vault reopened after reload and all ten visible doorway directions were tapped across the six rooms. Panning and entering and exiting fullscreen worked. Reconnection restored the online state.
