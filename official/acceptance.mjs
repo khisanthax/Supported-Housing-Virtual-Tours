@@ -191,7 +191,14 @@ try {
   await expect(second,restoredOrigin,'/setup',503);
   await assert.rejects(restore({...target,storageIdentity:'c'.repeat(64),writeImage:()=>assert.fail('wrong KV write')},recovery),
     /storage cannot be verified/);
-  await restore(target,recovery);await restore(target,recovery);
+  const justWritten=new Set(),delayed=new Set();
+  await restore({...target,writeImage:async(key,bytes)=>{await target.writeImage(key,bytes);justWritten.add(key);},
+    readImage:async key=>{
+      if(justWritten.delete(key)){delayed.add(key);throw Object.assign(Error('KV still propagating'),{status:404,retryable:true});}
+      return target.readImage(key);
+    }},recovery);
+  assert.ok(delayed.size>0);
+  await restore(target,recovery);
   await assert.rejects(restore({...target,readImage:async()=>Buffer.from('wrong namespace')},recovery),/does not match the archive image storage/);
   for(const table of ['versions','permissions','staff_accounts','uac_policy'])
     assert.deepEqual(await target.query('SELECT * FROM '+table+' ORDER BY rowid'),await site.query('SELECT * FROM '+table+' ORDER BY rowid'));

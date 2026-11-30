@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-11-30 — Six-room rehearsal, restore visibility and physical Fold connection (PR #54)
+
+The first full-installation rehearsal correctly kept the destination closed when an earlier negative KV read outlasted the helper's short retry window. The helper now uploads all images before a second bounded byte-verification pass. A delayed-read regression and the local Option A acceptance (including Chromium at 390 px) passed. Updated the maintenance runbook with source and destination receipt selection. Prior guarded-deployment evidence is in commit 49abc09.
+
+Wireless ADB connected to a physical Samsung SM-F966U1 on Android 17. scrcpy created a separate 1080 × 2520 display at density 420. The command runner rejected launching the disposable staff URL on that display. This confirms connectivity and display creation only. Staff walkthrough, hinge changes, touch navigation and offline behavior on this handset remain open pending actual interaction.
+
 ## 2026-11-30 Verified plan and guarded hosted update
 
 PR #54 after b20d3e8. The authenticated rehearsal dashboard showed Free / Current plan and Paid / Upgrade. Read-only inventory: six D1 databases and six KV namespaces before the drill. official/deploy.mjs now stages updates, checks active, latest and candidate binding inventories, verifies D1, KV and DO ownership, detects deployment changes before promotion and reconciles a lost activation response. Five dedicated regression tests passed. Tested the normal update entry point against the first disposable installation, with 100 percent traffic and rollback version verified. Runtime sources and application features unchanged. Next: run complete hosted restore on fresh isolated storage and restore rehearsal routing.

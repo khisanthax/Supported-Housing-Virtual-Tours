@@ -203,12 +203,15 @@ async function restoreImage(site,key,bytes){
     return;
   } catch(error) { if(error.status!==404) throw error; }
   await site.writeImage(key,bytes);
+}
+async function verifyRestoredImage(site,key,bytes){
   // KV may not expose a just-written value everywhere immediately. Never open
   // a restored site until the exact photo can be read through Cloudflare.
-  for (const delay of [0,250,1000,3000]) {
+  for (const delay of [0,250,1000,3000,8000,16000,32000,10000]) {
     if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
     try {
-      if((await site.readImage(key)).equals(bytes))return;
+      if(!(await site.readImage(key)).equals(bytes))throw new MaintenanceError('A destination photo has different content.');
+      return;
     } catch(error){if(!error.retryable&&error.status!==404)throw error;}
   }
   throw new MaintenanceError('Photo verification is waiting for KV. Retry the same restore after propagation.');
@@ -262,6 +265,11 @@ async function restoreVerifiedCopy(site,{path,privateKey,expectedDigest}){
     }
     const images=await verifySnapshot(path,{privateKey,expectedSchema:targetSchema,onImage:(key,bytes)=>restoreImage(site,key,bytes)});
     images.database.close();
+    // Start propagation for every write before waiting for any one negative
+    // cache entry. Stream the authenticated archive again to bound memory.
+    await site.assertCurrent?.();
+    const readable=await verifySnapshot(path,{privateKey,onImage:(key,bytes)=>verifyRestoredImage(site,key,bytes)});
+    readable.database.close();
     await site.assertCurrent?.();
     for (const table of [...parentOrder.filter(table=>tables.includes(table)),...tables.filter(table=>!parentOrder.includes(table))])
       await copyTable(query,database,table,lock);
