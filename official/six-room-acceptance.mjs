@@ -19,6 +19,7 @@ const assets=join(root,'cloudflare','generated');
 const origin='https://synthetic-six.local-test.workers.dev';
 const names=['Entrance','Living Room','Dining Room','Kitchen','Bedroom','Bathroom'];
 const files=unzipSync(new Uint8Array(await readFile(archive)));
+assert.deepEqual(Object.keys(files).sort(),['01_entrance.jpg','02_living_room.jpg','03_dining_room.jpg','04_kitchen.jpg','05_bedroom.jpg','06_bathroom.jpg','README.json']);
 const tour={id:'six-room-sample',title:'Six-room sample apartment',subtitle:'Synthetic functional test',startRoom:'entrance',rooms:[]};
 const images=new Map();
 for(const [i,name] of names.entries()){
@@ -36,7 +37,7 @@ for(const [i,name] of names.entries()){
 const doors=[[0,20,105,1,367,103],[1,50,102,2,44,104],[2,312,101,3,380,103],[0,354,102,4,343,108],[2,356,104,5,52,108]];
 doors.forEach(([a,x,y,b,xx,yy],i)=>{
   for(const [from,to,u,v] of [[a,b,x,y],[b,a,xx,yy]]){
-    const yaw=(u/400-.5)*2*Math.PI,pitch=(.5-v/200)*Math.PI;
+    const yaw=(u/400-.5)*2*Math.PI,pitch=(v/200-.5)*Math.PI;
     tour.rooms[from].links.push({target:tour.rooms[to].id,yaw,pitch,pairId:'door-'+(i+1)});
     if(tour.rooms[from].links.length===1)tour.rooms[from].initialView.yaw=yaw;
   }
@@ -85,7 +86,9 @@ const apartment=await(await api('/api/staff/apartments',201,save)).json();
 assert.equal((await(await api('/api/staff/apartments',201,save)).json()).id,apartment.id);
 const path='/api/staff/drafts/'+apartment.id;
 assert.deepEqual((await(await api(path,200,{cookie})).json()).tour,tour);
-const copy=await(await api('/api/staff/apartments',201,{method:'POST',cookie,body:{tour:restored.tour,photos,draft:true}})).json();
+const restoredPhotos={};
+for(const [id,body] of restored.images) restoredPhotos[id]=(await(await api('/api/staff/photos',201,{method:'POST',cookie,body})).json()).id;
+const copy=await(await api('/api/staff/apartments',201,{method:'POST',cookie,body:{tour:restored.tour,photos:restoredPhotos,draft:true}})).json();
 assert.notEqual(copy.id,apartment.id);
 for(const room of tour.rooms){
  const r=await api('/api/staff/tours/'+copy.id+'/images/'+room.id+'?version=1',200,{cookie});
@@ -98,22 +101,42 @@ const unlocked=await api('/api/guest/unlock',200,{method:'POST',body:{token:new 
 const guest=unlocked.headers.get('set-cookie').split(';')[0];
 assert.deepEqual((await(await api('/api/guest/catalog',200,{cookie:guest})).json()).map(x=>x.id),[apartment.id]);
 await api(path,401,{cookie:guest});
+await api('/api/guest/tours/'+copy.id+'/images/entrance',404,{cookie:guest});
+await api('/api/staff/apartments',409,{...save,body:{...save.body,tour:{...tour,title:'Changed retry payload'}}});
 browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:412,height:915}});
 page.on('pageerror',e=>console.error('browser:',e.message));
-let faults=0;
+let faults=0,catalogFailures=2;
 await page.route('**/*',async route=>{
  const r=route.request();if(new URL(r.url()).origin!==origin)return route.abort();
+ if(r.url().endsWith('/api/guest/catalog')&&catalogFailures>0){catalogFailures--;return route.fulfill({status:503,body:'Temporary outage'});}
  if(r.url().endsWith('/images/living-room')&&faults>0){faults--;return route.fulfill({status:503,body:'Temporarily unavailable'});}
  const reply=await mf.dispatchFetch(r.url(),{method:r.method(),headers:{...await r.allHeaders(),Cookie:guest},redirect:'manual'});
  return route.fulfill({status:reply.status,headers:Object.fromEntries(reply.headers),body:Buffer.from(await reply.arrayBuffer())});
 });
-await page.goto(origin+'/guest/tour/'+apartment.id);
+await page.goto(origin+'/guest');
+await page.getByRole('button',{name:'Try again'}).click();
+await page.locator('a.apartment').click();
 const here=async id=>page.waitForFunction(id=>location.hash==='#'+id&&document.querySelector('#loading').hidden,id,{timeout:10000});
 await here('entrance');
-const door=async id=>{const room=tour.rooms.find(r=>r.id===id);await page.locator('[aria-label="Go to '+room.name+'"]').dispatchEvent('click');};
+const door=async id=>{
+ const room=tour.rooms.find(r=>r.id===id);
+ const target=page.locator('[aria-label="Go to '+room.name+'"] .hotspot-arrow');
+ await page.locator('#pano').focus();
+ for(let turn=0;turn<36;turn++){
+   const visible=await target.evaluate(el=>{
+     const box=el.getBoundingClientRect();
+     return box.width>0 && el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+   });
+   if(visible){await target.click({timeout:2000});return;}
+   await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ }
+ throw Error('Unable to reach visible arrow to '+room.name);
+};
 faults=2;await door('living-room');await page.getByRole('button',{name:'Try again'}).waitFor();
 assert.equal(await page.locator('#scene-name').textContent(),'Entrance');
+await page.screenshot({path:join(run,'guest-interrupted.png')});
 await page.getByRole('button',{name:'Try again'}).click();await here('living-room');
 for(const id of ['dining-room','kitchen','dining-room','bathroom','dining-room','living-room','entrance','bedroom','entrance']){await door(id);await here(id);}
 await page.screenshot({path:join(run,'guest-entrance.png')});
@@ -141,8 +164,15 @@ assert.equal(persisted.revision,2);
 await staff.locator('#guide-steps button').nth(3).click();
 await staff.waitForFunction(()=>document.querySelector('#scene-name')?.textContent==='Entrance' && !document.querySelector('#guide-viewer').hidden);
 await staff.screenshot({path:join(run,'staff-preview.png')});
+const newer={...persisted.tour,title:'A colleague saved a newer version'};
+await api('/api/staff/apartments',201,{method:'POST',cookie,body:{tour:newer,replacement:copy.id,expectedVersion:2,photos:restoredPhotos}});
+await title.fill('Pending conflicting edit');await title.press('Tab');
+await staff.getByRole('button',{name:'Back up unsaved edit'}).waitFor();
+assert.equal((await(await api('/api/staff/drafts/'+copy.id,200,{cookie})).json()).tour.title,newer.title);
+await staff.getByRole('button',{name:'Open latest draft'}).waitFor();
 await api('/api/staff/shares/'+share.id,200,{method:'DELETE',cookie});
 for(const suffix of ['/catalog','/tours/'+apartment.id+'/manifest','/tours/'+apartment.id+'/images/entrance'])await api('/api/guest'+suffix,401,{cookie:guest});
+await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+await page.waitForURL(origin+'/guest');
 console.log('PASS six images, six original byte comparisons, two drafts, ten doorway directions, lost-response replay, room retry, staff restriction, private publication and revocation. Output:',run);
 }finally{await browser?.close();await mf.dispose();}
-

@@ -55,9 +55,16 @@ export async function createGuidedEditor({showTour,currentRoom,coordinatesAt,pau
     catch(error){offerRecovery(error);}
     finally{busy=false;lockControls(false);}
   }
+  window.addEventListener('online',()=>{if(unsaved?.retryOnline){unsaved.retryOnline=false;retryEdit();}});
   function offerRecovery(error){
+    unsaved.retryOnline=!!error.temporary && !error.retryAfter;
     const conflict=error.status===409;
     recovery.replaceChildren(el('p',conflict?'Someone saved a newer version. Download your unsaved work before reopening the latest draft.':'Your edit is still in this tab. Keep it open until the save succeeds.'));
+    if(error.status===401){
+      const signIn=el('a','Sign in again');
+      signIn.href='/staff';signIn.target='_blank';signIn.rel='noopener';
+      recovery.append(el('p','Sign in to the same staff account in another tab, then return here and retry.'),signIn);
+    }
     if(!conflict)recovery.append(button('Retry saving',retryEdit));
     recovery.append(button('Back up unsaved edit',()=>exportBackup(unsaved.next)));
     if(conflict)recovery.append(button('Open latest draft',()=>{if(confirm('Discard the unsaved copy in this tab and open the latest cloud draft?')){unsaved=null;location.reload();}}));
@@ -80,7 +87,7 @@ export async function createGuidedEditor({showTour,currentRoom,coordinatesAt,pau
     if(busy)throw Error('Please wait for this save to finish.');busy=true;lockControls(true);say('Saving…');
     const trace=suppliedTrace??beginOperation('editor',new URL(location.href).searchParams.get('apartment'));const stage=/doorway/i.test(label??'')?(/delete/i.test(label)?'doorway-delete':/move|reposition/i.test(label)?'doorway-move':'doorway-place'):/layout|room|grid/i.test(label??'')?'layout-change':'viewpoint-change';trace.mark(stage);
     try{const next=clone();if(!next.tour.rooms.length)enablePanorama(next.tour);mutate(next);reconcileGrid(next.tour);validateDraft(next);if(next.tour.rooms.length>draft.tour.rooms.length)trace.mark('room-create',{count:next.tour.rooms.length-draft.tour.rooms.length});const edit={next,trace,label,progress,message};
-      try{await persistEdit(edit);}catch(error){if(!edition.localOnly&&(error.temporary||error.status===409||error.status===429))unsaved=edit;throw error;}}
+      try{await persistEdit(edit);}catch(error){if(!edition.localOnly&&(error.temporary||[401,409,429,507].includes(error.status)))unsaved=edit;throw error;}}
     catch(error){render();if(unsaved)offerRecovery(error);else say(error.message+words.kept);throw error;}
     finally{busy=false;lockControls(false);}
   }

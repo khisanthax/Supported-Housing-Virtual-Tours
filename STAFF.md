@@ -170,3 +170,9 @@ Migration requires create, image-upload and backup-import permissions plus appli
 ## Separate Local Only installation
 
 [Local Only](LOCAL-ONLY.md) has the same current four-step editor and a device Gallery without staff accounts, guest invitations or cloud saving. Preview & Finish uses Mark Ready to Show. It must be installed separately and stores projects only in its browser/profile. Move apartments only through explicit encrypted backup transfer. The online staff workflow above is unchanged.
+
+## If the connection drops during editing or a tour
+
+Leave the editor tab open. A temporary interruption can be retried once automatically. If **Retry saving** appears, use it to finish the pending edit. Keep the tab open until the save is confirmed. If your session expired, sign in again in the other tab first. If another staff member saved a newer revision, use **Back up unsaved edit** to download an encrypted copy before choosing **Open latest draft**. Changes held in the tab can be lost if the tab is closed or the device restarts.
+
+During a guest walkthrough the current room stays on screen if the next image cannot load. Use **Try again** when connectivity returns. An expired or revoked invitation requires help from the staff member who shared it. A sustained service outage or exhausted daily quota can delay recovery.

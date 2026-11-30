@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-11-30 - Final six-room acceptance for owner review
+
+Draft PR #54 targets the unmerged installation PR #52. Prior commits c07e58b, 6a61adc and 06f581a. The final local acceptance uses original JPEG bytes from the authorized Drive ZIP. Chromium panned to each visible hotspot and clicked all ten arrows. The guest catalog recovered after two failures. The tour retained Entrance during a failed transition. Revocation redirected the open viewer and denied subsequent image access. An unshared restored copy was inaccessible. Both post-commit response loss and a competing staff revision were tested in the guided editor. Retrying the same save added exactly one revision, and a stale editor offered encrypted backup while preserving the newer revision. Every restored photo was uploaded from the decrypted archive and compared against private storage. The independent installations, encrypted archive, pole inspection, screenshots and test logs are retained outside Git.
+
+101 Node tests passed (zero skipped). Official installation, backup, restore, rollback and Chromium onboarding passed. Local Only browser suite reported 22 passing checks; the Migration Center compatibility test passed. Temporary interruptions can be retried; a tab-only edit must be kept open or backed up. A persistent platform failure can still interrupt service. See STAFF.md. No live edge CPU measurements or physical mobile acceptance for this candidate. No production changes or distribution approval. Next: owner reviews synthetic results and decides whether to authorize the exact installer revision for an isolated hosted installation rehearsal.
+
 ## 2026-11-30 - Six-room tour and interrupted requests
 
 Work on the agency installer branch (PR #52). Intake c07e58b; implementation 6a61adc. In a disposable local workerd installation, imported six images, saved, reloaded and published one synthetic apartment, and restored a second private draft. Five reciprocal pairs use visible openings; destinations illustrate a walkthrough, particularly the bedroom and bathroom hall connections. The images do not establish a common physical floor plan. Pole projections render, but the bathroom ceiling and floor have abrupt junctions. Mean RGB wrap-boundary differences were 19.00 in Bathroom, 13.68 in Kitchen and 12.75 in Entrance (0-255 scale), compared with ordinary neighboring-column differences of 3.01, 2.61 and 2.59 respectively. All original bytes retained.
@@ -8,8 +14,8 @@ Chromium activated all ten guest hotspot directions. After two injected 503s the
 
 Affected guest catalog, viewer, request recovery, guided editor, cloud store, photo validation, Worker routes, schemas and official migration. The official installation backup initially rejected a missing table write barrier. Adding update and delete barriers restored the full installation recovery check. 97 regression tests and Chromium setup/restore/rollback acceptance passed before final buffer optimization. Reproduce with npm run build and node official/six-room-acceptance.mjs <synthetic-zip> <private-output-folder>. The local output retains the installations and backup. No hosted or Help Hub changes. Remaining gates: final branch CI, isolated edge CPU evidence and physical device/agency approval.
 
-## Six-room acceptance and recovery · 30 November 2026
-
+## Six-room acceptance and recovery · 30 November 2026
+
 - Intake on the installation branch based on 4d187cb (PR #52). Retrieved the owner-supplied synthetic ZIP from Drive. ZIP CRCs and all six manifest sizes, dimensions (1774 × 887), JPEG decodes and SHA-256 hashes passed. The generated rooms depict individual doors and openings, but a common surveyed floor plan is unavailable. Next: prepare reciprocal sample links, test recovery in a disposable local installation and record visual limitations. Help Hub inactive.
 
 ## Deployment-time setup key and website handoff · 20 November 2026

@@ -12,10 +12,10 @@ async function request(path, options) {
       return await recoverRequest('/api/staff/' + path, options, async response => {
         const image = path.includes('/images/');
         const value = image ? await response.blob() : await response.json();
-        return image ? {blob: () => value} : {json: () => value};
+        return value;
       });
     } catch (error) {
-      if (error.status === 401) location.assign('/staff');
+      if (error.status === 401 && !options?.method) location.assign('/staff');
       throw error;
     }
   }
@@ -29,11 +29,14 @@ export async function loadDraft() {
   apartment=new URLSearchParams(location.search).get('apartment');
   if (!apartment) return null;
   const trace=beginOperation('apartment',apartment);trace.mark('open');try{
-  const { tour, photos, revision } = await (await request('drafts/' + apartment,{headers:trace.headers()})).json();
-  const images = new Map(await Promise.all(tour.rooms.filter(r=>Object.hasOwn(photos,r.id)).map(async room => [
-    room.id,
-    await (await request(`tours/${apartment}/images/${room.id}?version=${revision}`,{headers:trace.headers()})).blob()
-  ])));
+  const { tour, photos, revision } = await request('drafts/' + apartment,{headers:trace.headers()});
+  const rooms=tour.rooms.filter(r=>Object.hasOwn(photos,r.id));
+  const images=new Map();
+  for(let i=0;i<rooms.length;i+=2){
+    await Promise.all(rooms.slice(i,i+2).map(async room=>{
+      images.set(room.id,await request(`tours/${apartment}/images/${room.id}?version=${revision}`,{headers:trace.headers()}));
+    }));
+  }
   savedPhotos = new Map([...images].map(([room, blob]) => [room, { blob, id: photos[room] }]));
   trace.mark('open',{status:200,count:images.size});return { tour, images, revision };
   }catch(error){trace.mark('open',{status:500});throw error;}finally{trace.send();}
@@ -50,7 +53,7 @@ async function performSaveDraft({ tour, images }, revision, progress = () => {},
       progress('Uploading ' + tour.rooms.find(item => item.id === room).name + ' (' + (uploaded.size + 1) + ' of ' + images.size + ')…');
       if (!uploadKeys.has(blob)) uploadKeys.set(blob, newKey());
       const result = await request('photos'+(options.purpose==='uploads'?'?purpose=uploads&apartment='+apartment:''), { method: 'POST', headers: { 'Content-Type': 'image/jpeg','Idempotency-Key':uploadKeys.get(blob),...options.trace?.headers() }, body: blob });
-      photo = { blob, id: (await result.json()).id };
+      photo = { blob, id: result.id };
       savedPhotos.set(room, photo);
     }
     uploaded.set(room, photo);
@@ -63,7 +66,7 @@ async function performSaveDraft({ tour, images }, revision, progress = () => {},
   if (body !== pendingPayload) {pendingPayload = body; pendingKey = newKey();}
   const response = await request('apartments', {method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':pendingKey,...options.trace?.headers()},body});
   pendingPayload = pendingKey = undefined;
-  const result = await response.json();
+  const result = response;
   apartment = result.id;
   savedPhotos = uploaded;
   history.replaceState(null, '', '?apartment=' + apartment + (new URLSearchParams(location.search).has('legacy') ? '&legacy=1' : ''));

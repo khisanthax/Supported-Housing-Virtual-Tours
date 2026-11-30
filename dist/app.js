@@ -5,12 +5,14 @@ const offline = document.body.dataset.offline === 'true';
 const localOnly=document.body.dataset.edition==='local';
 const guestTour = guest ? '/api/guest/tours/' + location.pathname.split('/').at(-1) : null;
 const state = { data: null, viewer: null, scene: null, room: null, request: 0, overrides: new Map(), busy: false };
-let editor, guestImageUrl;
+let editor, guestImageUrl, reconnectGuest;
+if (guest) window.addEventListener('online',()=>{const retry=reconnectGuest;reconnectGuest=null;retry?.();});
 function guestFailure(error, retry) {
   if ([401,403,404].includes(error.status)) { location.replace('/guest'); return; }
   report('This room could not load. Check your connection and try again.');
   const button = document.createElement('button');
-  button.textContent = 'Try again'; button.onclick = retry;
+  reconnectGuest=error.temporary && !error.retryAfter ? retry : null;
+  button.textContent = 'Try again'; button.onclick = ()=>{reconnectGuest=null;retry();};
   $('error').append(' ',button);
 }
 async function guestRead(url, read) {
@@ -88,7 +90,12 @@ function drawDoors(scene,room){
 }
 async function openRoom(id, { focus = false, force = false, position } = {}) {
   const room = state.data.rooms.find((r) => r.id === id);
-  if (!room || (room === state.room && !force)) return;
+  if (!room) return;
+  if (guest) reconnectGuest=null;
+  if (room === state.room && !force) {
+    if (guest) {++state.request;state.busy=false;$('loading').hidden=true;$('error').hidden=true;}
+    return;
+  }
   const request = ++state.request;
   state.busy = true;
   $('error').hidden = true; $('loading').hidden = false;
@@ -112,7 +119,7 @@ async function openRoom(id, { focus = false, force = false, position } = {}) {
     if (guest) {if (guestImageUrl) URL.revokeObjectURL(guestImageUrl);guestImageUrl=pendingUrl;pendingUrl=null;}
     view.addEventListener('change', updateCoordinates);
     updateUI(room);
-    if(localOnly){const p=new URLSearchParams(location.hash.slice(1));p.set('room',room.id);history.replaceState(null,'','#'+p);}else history.replaceState(null, '', `#${room.id}`);
+    if(localOnly){const p=new URLSearchParams(location.hash.slice(1));p.set('room',room.id);history.replaceState(null,'','#'+p);}else if(guest && oldScene && location.hash!==`#${room.id}`) history.pushState(null,'',`#${room.id}`);else history.replaceState(null, '', `#${room.id}`);
     if (focus) $('pano').focus({ preventScroll: true });
     $('loading').hidden = true;
   } catch (error) {
