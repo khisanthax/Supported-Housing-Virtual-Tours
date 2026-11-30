@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 - Approved agency installer published
+
+Fast-forwarded the public template default branch from 7742731 to the owner-approved 6930c31339ccfc4317ca15f8cb9bf1bbae72789f. GitHub returned the exact commit and reviewed tree fb9f6447fc59109c15281a52046b1c3317761f07. The release button verifier passed. The install URL redirected to the Cloudflare dashboard with the correct template repository; the unauthenticated automated dashboard request returned 403. No agency installation was started. The button follows the public default branch. First agency action: open the official link while signed in to the agency account and follow the first-day checklist.
+
 ## 2026-11-30 - Exact agency installer candidate passed clean installation
 
 **Integration.** #57 -> #56 -> #54 -> #52 -> main. Merge a554412 passed GitHub Actions. Main source ae2f2c6d22d39e7c22079af9a2782320507dc275 adds the first-day handoff links. #55 closed as superseded after checking the complete audit. #53 remains open.
