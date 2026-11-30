@@ -1,5 +1,13 @@
 # Development log
 
+## 2026-11-30 — Physical Galaxy Z Fold 7 six-room rehearsal (PR #54)
+
+On the SM-F966U1 running Android 17, wireless ADB and a separate 1080 × 2520 virtual display exercised the disposable root rehearsal. Staff signed in, opened the Gallery, changed the six-room private draft title, reloaded it and restored its original title (two revisions). The encrypted download reached Ready Offline at 1.31 MB. With that Chrome target disconnected through DevTools, the vault reopened after reload and all ten visible doorway directions were tapped across the six rooms. Panning and entering and exiting fullscreen worked. Reconnection restored the online state.
+
+Accepted Chrome's Android Install app prompt and verified the new WebAPK's registered domain matched the disposable rehearsal. Opened that application separately, verified standalone display mode, disconnected just its network target, reloaded, unlocked the retained vault and opened Entrance. A two-point pinch changed the rendered panorama. Re-enabled the target network and verified navigator.onLine. Screenshots remain outside Git. No real content or production deployment was involved.
+
+Remaining physical checks: hinge transitions on the actual cover and inner displays, and closing and relaunching the installed app in system airplane mode. The separate virtual display has fixed geometry, and system airplane mode would disconnect wireless ADB. The agency release remains subject to owner approval and agency-specific access, backup custody and photograph permissions. Previous hosted recovery evidence: e42e4f8.
+
 ## 2026-11-30 — Hosted full-installation recovery passed (PR #54)
 
 The corrected maintenance helper (d1faf34) restored a verified nine-image encrypted backup into a separately verified empty D1/KV pair on the second disposable Worker. Repeating the same restore succeeded. Compared all nine image payloads and the versions, draft receipts, photos, staff accounts, shares and permission rows. A fresh staff login opened the six-room draft. Finally, verified that the original disposable deployment, storage bindings and installation identity were back in service. The recovery storage and fixtures are retained. No production or distribution template deployment was made.
