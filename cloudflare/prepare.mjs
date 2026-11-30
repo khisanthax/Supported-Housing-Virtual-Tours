@@ -43,7 +43,7 @@ for (const name of common) {
   await copy('dist/'+name,'staff/editor/'+name);
   await copy('dist/'+name,'offline/'+name);
 }
-for (const name of ['editor.css','tour-package.js','room-grid-ui.js','doorway-data.js','encrypted-backup.js','backup-ui.js','vendor/backup-crypto.js','uploads-data.js','operation-trace.js','backup-name.js','editor-contract.js']) await copy('dist/'+name,'staff/editor/'+name);
+for (const name of ['editor.css','private-tour.js','photo-privacy.js','tour-package.js','room-grid-ui.js','doorway-data.js','encrypted-backup.js','backup-ui.js','vendor/backup-crypto.js','uploads-data.js','operation-trace.js','backup-name.js','editor-contract.js']) await copy('dist/'+name,'staff/editor/'+name);
 await put('staff/editor/legacy.html',await readFile(new URL('staff/editor/index.html',output)));
 let guidedIndex=await readFile(new URL('staff/editor/index.html',output),'utf8');
 await put('staff/editor/index.html',guidedIndex.replace('<body>','<body data-guided="true">').replace('</head>','<link rel="stylesheet" href="guided-editor.css"></head>'));
@@ -172,7 +172,8 @@ $('create').onclick`)
       const button=el('button',label,action==='remove'?'danger':'secondary');
       button.onclick=()=>operate(async()=>{
         if(action==='remove' && !confirm('Remove this apartment and hide it from all guest links? Export a backup first if needed.')) return;
-        await api('apartments/'+a.id,'PATCH',{action,expectedVersion:a.version});
+        if(action==='publish' && !confirm('I checked all rooms and labels for names, people, mail, and addresses. Publish?'))return;
+        await api('apartments/'+a.id,'PATCH',{action,expectedVersion:a.version,privacyReviewed:action==='publish'});
         await refresh();
         say({publish:'Publication requested. New images may take about a minute to appear.',
           remove:'Apartment removed.',unpublish:'Apartment unpublished.',

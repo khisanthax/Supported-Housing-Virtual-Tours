@@ -1,3 +1,5 @@
+import {cleanJpeg} from './photo-privacy.js';
+import {cleanTour} from './private-tour.js';
 import {beginOperation} from './operation-trace.js';
 import {recoverRequest} from '/sharing/request-recovery.js';
 const uploadKeys = new WeakMap();
@@ -52,7 +54,7 @@ async function performSaveDraft({ tour, images }, revision, progress = () => {},
     if (photo?.blob !== blob) {
       progress('Uploading ' + tour.rooms.find(item => item.id === room).name + ' (' + (uploaded.size + 1) + ' of ' + images.size + ')…');
       if (!uploadKeys.has(blob)) uploadKeys.set(blob, newKey());
-      const result = await request('photos'+(options.purpose==='uploads'?'?purpose=uploads&apartment='+apartment:''), { method: 'POST', headers: { 'Content-Type': 'image/jpeg','Idempotency-Key':uploadKeys.get(blob),...options.trace?.headers() }, body: blob });
+      const result = await request('photos'+(options.purpose==='uploads'?'?purpose=uploads&apartment='+apartment:''), { method: 'POST', headers: { 'Content-Type': 'image/jpeg','Idempotency-Key':uploadKeys.get(blob),...options.trace?.headers() }, body: new Blob([cleanJpeg(new Uint8Array(await blob.arrayBuffer()))],{type:"image/jpeg"}) });
       photo = { blob, id: result.id };
       savedPhotos.set(room, photo);
     }
@@ -60,7 +62,7 @@ async function performSaveDraft({ tour, images }, revision, progress = () => {},
   }
   progress('Saving shared draft…');
   const body = JSON.stringify({
-      tour, photos: Object.fromEntries([...uploaded].map(([room, photo]) => [room, photo.id])),
+      tour:cleanTour(tour), photos: Object.fromEntries([...uploaded].map(([room, photo]) => [room, photo.id])),
       replacement: apartment, expectedVersion: revision, draft: true,...(options.purpose==='uploads'?{purpose:'uploads'}:{})
     });
   if (body !== pendingPayload) {pendingPayload = body; pendingKey = newKey();}
@@ -75,4 +77,4 @@ async function performSaveDraft({ tour, images }, revision, progress = () => {},
 
 export async function saveDraft(draft,revision,progress=()=>{},options={}){const trace=options.trace??(pendingTrace??=beginOperation(options.purpose==='uploads'?'upload':'editor',apartment));trace.mark('save',{count:draft.images.size});try{const result=await performSaveDraft(draft,revision,progress,{...options,trace});trace.mark('save',{status:201,count:draft.images.size});pendingTrace=null;return result;}catch(e){trace.mark('save',{status:400});trace.retry();throw e;}finally{trace.send();}}
 
-export async function completeDraft(revision){await request('apartments/'+apartment,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'publish',expectedVersion:revision})});return {revision};}
+export async function completeDraft(revision){await request('apartments/'+apartment,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'publish',privacyReviewed:true,expectedVersion:revision})});return {revision};}

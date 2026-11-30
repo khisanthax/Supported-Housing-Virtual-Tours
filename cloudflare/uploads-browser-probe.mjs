@@ -19,7 +19,7 @@ try{
  admin=await login(browser,process.env.PILOT_PROBE_USERNAME,process.env.PILOT_PROBE_STAFF);
  const source=(await api(admin,'dashboard')).apartments.find(a=>/^Synthetic /.test(a.title)&&!a.archived&&a.viewpoints===3);assert.ok(source);const original=await api(admin,'drafts/'+source.id),prefix='Synthetic Uploads '+Date.now();
  for(const [title,tour,photos]of [[prefix+' Furnished',original.tour,original.photos],[prefix+' Blank',blankApartment(),{}]]){const a=await api(admin,'apartments','POST',{tour:{...tour,title},photos},201);apartments.push(a.id);}
- const [a,b]=apartments;await api(admin,'apartments/'+a,'PATCH',{action:'publish',expectedVersion:1});
+ const [a,b]=apartments;await api(admin,'apartments/'+a,'PATCH',{action:'publish',privacyReviewed:true,expectedVersion:1});
  await api(admin,'accounts','POST',{username,password,role:'editor'},201);created=true;await policy({'apartment.edit':'deny'});
  await admin.reload();await admin.getByRole('button',{name:'Manage Uploads',exact:true}).click();for(const id of apartments)await admin.locator('[data-apartment="'+id+'"] input[type=checkbox]').check();
  const patch=admin.waitForResponse(r=>r.url().endsWith('/api/staff/uploads')&&r.request().method()==='PATCH');await admin.getByRole('button',{name:'Add Selected to Uploads',exact:true}).click();assert.equal((await patch).status(),200);await admin.getByText('Selected apartments added to Uploads.',{exact:true}).waitFor();await admin.screenshot({path:root+'/desktop-manage-uploads.png'});

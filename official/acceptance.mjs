@@ -141,7 +141,7 @@ try {
   await expect(first,origin,'/api/staff/accounts',201,{method:'POST',cookie,body:{username:'synthetic-editor',role:'editor',password:'Synthetic editor test password'}});
   const editor=await expect(first,origin,'/api/staff/sign-in',200,{method:'POST',body:{username:'synthetic-editor',password:'Synthetic editor test password'}});
   await expect(first,origin,'/api/staff/accounts',403,{cookie:editor.headers.get('Set-Cookie').split(';')[0]});
-  await expect(first,origin,'/api/staff/apartments/'+apartment.id,200,{method:'PATCH',cookie,body:{action:'publish',expectedVersion:apartment.version}});
+  await expect(first,origin,'/api/staff/apartments/'+apartment.id,200,{method:'PATCH',cookie,body:{action:'publish',privacyReviewed:true,expectedVersion:apartment.version}});
   // The fixture KV is immediately coherent. Skip only the production wait.
   await site.query('UPDATE versions SET available=0 WHERE apartment=?',[apartment.id]);
   const share=await (await expect(first,origin,'/api/staff/shares',201,{method:'POST',cookie,body:{
@@ -200,7 +200,7 @@ try {
   assert.ok(delayed.size>0);
   await restore(target,recovery);
   await assert.rejects(restore({...target,readImage:async()=>Buffer.from('wrong namespace')},recovery),/does not match the archive image storage/);
-  for(const table of ['versions','permissions','staff_accounts','uac_policy'])
+  for(const table of ['permissions','staff_accounts','uac_policy'])
     assert.deepEqual(await target.query('SELECT * FROM '+table+' ORDER BY rowid'),await site.query('SELECT * FROM '+table+' ORDER BY rowid'));
   assert.deepEqual(await target.query('SELECT * FROM access_history'),savedAudit);
   for(const id of Object.values(photos))assert.deepEqual(await target.readImage(id),await site.readImage(id));
@@ -208,7 +208,8 @@ try {
   await expect(second,restoredOrigin,'/api/staff/drafts/'+apartment.id,200,{cookie:newCookie});
   await expect(second,restoredOrigin,'/api/staff/drafts/'+apartment.id,401,{cookie});
   await expect(second,restoredOrigin,'/api/official/enroll',409,{method:'POST',body:{code:otherCode,username:'cannot-reset',password}});
-  await expect(second,restoredOrigin,'/api/guest/unlock',200,{method:'POST',body:invitation});
+  assert.ok((await target.query('SELECT available FROM versions')).every(r=>r.available===Number.MAX_SAFE_INTEGER));
+  await expect(second,restoredOrigin,'/api/guest/unlock',401,{method:'POST',body:invitation});
   assert.equal((await target.query('SELECT count(*) n FROM staff_accounts'))[0].n,2);
   // Model a rollback to an older upload, with distinct D1 and KV on the newer version.
   const account='1'.repeat(32);

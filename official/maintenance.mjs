@@ -1,3 +1,5 @@
+import {cleanJpeg} from '../dist/photo-privacy.js';
+import {cleanTour} from '../dist/private-tour.js';
 import {createHash,randomBytes,generateKeyPairSync} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {copyFile,mkdtemp,readFile,realpath,rm,stat,writeFile} from 'node:fs/promises';
@@ -210,7 +212,7 @@ async function verifyRestoredImage(site,key,bytes){
   for (const delay of [0,250,1000,3000,8000,16000,32000,10000]) {
     if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
     try {
-      if(!(await site.readImage(key)).equals(bytes))throw new MaintenanceError('A destination photo has different content.');
+      if(!(await site.readImage(key)).equals(Buffer.from(cleanJpeg(bytes))))throw new MaintenanceError('A destination photo has different content.');
       return;
     } catch(error){if(!error.retryable&&error.status!==404)throw error;}
   }
@@ -247,6 +249,10 @@ async function restoreVerifiedCopy(site,{path,privateKey,expectedDigest}){
       !id.test(source.installation_id)||!digest.test(source.guest_key)||
       !database.prepare("SELECT 1 FROM staff_accounts WHERE role='administrator' AND disabled=0 LIMIT 1").get())
       throw new MaintenanceError('This backup is not a complete initialized Option A installation.');
+    // Quarantine restored publications and invitations before copying rows. Stable
+    // values allow a stopped restore to retry against the same verified snapshot.
+    database.prepare('UPDATE versions SET available=?').run(Number.MAX_SAFE_INTEGER);
+    database.exec('UPDATE shares SET revoked=COALESCE(revoked,1)');
     const tables=targetSchema.filter(item=>item.type==='table'&&!skip.has(item.name)).map(item=>item.name);
     const existing=await getLock(query);
     if(!existing){
@@ -263,12 +269,20 @@ async function restoreVerifiedCopy(site,{path,privateKey,expectedDigest}){
       const acquired=await query('UPDATE official_restore SET owner=? WHERE id=1 AND source_digest=? AND owner IS ? RETURNING id',[owner,lock,idleOwner]);
       if(!acquired.length)throw new MaintenanceError('A restore already owns the destination.');
     }
-    const images=await verifySnapshot(path,{privateKey,expectedSchema:targetSchema,onImage:(key,bytes)=>restoreImage(site,key,bytes)});
+    for(const row of database.prepare('SELECT apartment,seq,manifest FROM versions').all()){
+      const tour=cleanTour(JSON.parse(row.manifest));
+      database.prepare('UPDATE versions SET manifest=? WHERE apartment=? AND seq=?').run(JSON.stringify(tour),row.apartment,row.seq);
+    }
+    const images=await verifySnapshot(path,{privateKey,expectedSchema:targetSchema,onImage:async(key,bytes)=>{
+      const clean=Buffer.from(cleanJpeg(bytes));
+      await restoreImage(site,key,clean);
+      database.prepare('UPDATE photos SET bytes=? WHERE id=?').run(clean.length,key);
+    }});
     images.database.close();
     // Start propagation for every write before waiting for any one negative
     // cache entry. Stream the authenticated archive again to bound memory.
     await site.assertCurrent?.();
-    const readable=await verifySnapshot(path,{privateKey,onImage:(key,bytes)=>verifyRestoredImage(site,key,bytes)});
+    const readable=await verifySnapshot(path,{privateKey,onImage:(key,bytes)=>verifyRestoredImage(site,key,Buffer.from(cleanJpeg(bytes)))});
     readable.database.close();
     await site.assertCurrent?.();
     for (const table of [...parentOrder.filter(table=>tables.includes(table)),...tables.filter(table=>!parentOrder.includes(table))])

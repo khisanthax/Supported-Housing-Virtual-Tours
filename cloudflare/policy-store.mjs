@@ -14,7 +14,7 @@ export function createPolicyStore(db){
   if(!account?.username||!normalizeRole(account.role))return null;
   const role=normalizeRole(account.role),rows=suppliedRows?suppliedRows.filter(r=>r.key==='role:'+role||r.key==='user:'+account.username):(await stmt('SELECT key,value FROM uac_policy WHERE key IN (?,?)','role:'+role,'user:'+account.username).all()).results;
   const values=Object.fromEntries(rows.map(r=>[r.key,validatePolicy(r.key,JSON.parse(r.value))])),user=values['user:'+account.username]??{};
-  return {...account,role,rolePolicy:values['role:'+role]??{},overrides:user.overrides??{},scope:user.scope??{mode:'all',apartments:[]}};
+  return {...account,role,rolePolicy:values['role:'+role]??{},overrides:user.overrides??{},scope:user.scope??{mode:role==='administrator'?'all':'selected',apartments:[]}};
  }
  async function save({username,sessionHash},key,value,expectedRevision){
   validatePolicy(key,value);if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw Error('Invalid policy revision');

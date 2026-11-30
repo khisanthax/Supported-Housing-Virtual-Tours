@@ -6,10 +6,11 @@ export const PERMISSIONS=Object.freeze({
  'invitation.create':{},'invitation.multi.create':{},'invitation.view':{},'invitation.revoke':{},'invitation.regenerate':{},
  'accounts.manage':{protected:true},'roles.assign':{protected:true},'permissions.manage':{protected:true},'scope.manage':{protected:true},'audit.view':{protected:true},'recovery.manage':{protected:true},
  'uploads.manage':{newCapability:true,individualOnly:true,adminAlways:true},
- 'backup.export':{},'backup.import':{},'storage.cleanup':{}
+ 'offline.download':{},'backup.export':{},'backup.import':{},'storage.cleanup':{}
 });
 export const normalizeRole=role=>role==='editor'?'staff':ROLES.includes(role)?role:null;
-export function defaultPermissions(role){role=normalizeRole(role);return Object.fromEntries(Object.entries(PERMISSIONS).map(([id,p])=>[id,role==='administrator'||role==='staff'&&!p.protected&&!p.newCapability||role==='client'&&!!p.client]));}
+const staffDefaults=new Set(["inventory.restricted.view","apartment.view","apartment.edit","apartment.private.view","image.upload"]);
+export function defaultPermissions(role){role=normalizeRole(role);return Object.fromEntries(Object.entries(PERMISSIONS).map(([id,p])=>[id,role==='administrator'||role==='staff'&&staffDefaults.has(id)||role==='client'&&!!p.client]));}
 export function effectivePermission({role,rolePolicy={},overrides={},disabled=false},action){
  role=normalizeRole(role);const definition=PERMISSIONS[action];
  if(disabled||!role||!definition)return {allowed:false,reason:'Disabled or unknown principal/permission'};

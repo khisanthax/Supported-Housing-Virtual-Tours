@@ -46,7 +46,7 @@ export function editorEdition(localOnly = false) {
       finish: localOnly ? "Mark Ready to Show" : "Publish apartment",
       finishConfirm: localOnly
         ? "Mark this saved version Ready to Show on this device? Nothing will be published or uploaded."
-        : "Publish this apartment for its authorized guest links?",
+        : "I checked every room, mirror, and label for names, people, mail, and addresses. Publish this version?",
       finished: localOnly
         ? "Ready to Show on this device. Later edits return it to Draft."
         : "Published. New JPEGs may need about a minute before guests can open them.",

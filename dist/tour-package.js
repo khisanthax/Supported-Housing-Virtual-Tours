@@ -7,6 +7,8 @@ export const MAX_IMAGE = 40 * 1024 * 1024;
 export const MAX_TOTAL = 160 * 1024 * 1024;
 const MAX_MANIFEST = 128 * 1024;
 const MAGIC = 'SHTOUR01';
+import {cleanJpeg} from './photo-privacy.js';
+import {cleanTour} from './private-tour.js';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
@@ -139,6 +141,16 @@ export function removeConnection(tour, from, index) {
   from.links.splice(index, 1);
 }
 
+export async function cleanDraft(draft) {
+  validateDraft(draft);
+  const images=new Map();
+  for(const [id,photo] of draft.images){
+    await inspectJpeg(photo);
+    images.set(id,new Blob([cleanJpeg(new Uint8Array(await photo.arrayBuffer()))],{type:'image/jpeg'}));
+  }
+  return {tour:cleanTour(draft.tour),images};
+}
+
 export function packTour(draft) {
   const { tour, images } = validateDraft(draft);
   const manifest = encoder.encode(JSON.stringify({ version: 1, tour, sizes: tour.rooms.map(room => images.get(room.id)?.size ?? 0) }));
@@ -170,8 +182,7 @@ export async function unpackTour(blob) {
   }
   if (offset !== blob.size) throw new Error('The package contains unexpected extra data.');
   const draft = validateDraft({ tour, images });
-  for (const image of images.values()) await inspectJpeg(image);
-  return draft;
+  return cleanDraft(draft);
 }
 
 export function deleteRoom(draft, id) {
