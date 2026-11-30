@@ -152,7 +152,16 @@ try {
     apartments:[apartment.id],expires:Date.now()+300000,wordCount:3
   }})).json();
   const invitation={token:new URL(share.url).hash.slice(1),code:share.code};
-  await expect(first,origin,'/api/guest/unlock',200,{method:'POST',body:invitation});
+  const unlocked=await expect(first,origin,'/api/guest/unlock',200,{method:'POST',body:invitation});
+  const guestCookie=unlocked.headers.get('set-cookie').split(';')[0];
+  const unrelatedOrigin='https://independent-agency.test-account.workers.dev';
+  const unrelated=runtime(source,{...vars,LT360_INSTALL_KEY:otherCode});resources.push(unrelated);
+  await prepare(await unrelated.getD1Database('DB'));
+  await expect(unrelated,unrelatedOrigin,'/api/official/enroll',200,{method:'POST',body:{code:otherCode,username:'independent-owner',password}});
+  await expect(unrelated,unrelatedOrigin,'/api/staff/drafts/'+apartment.id,401,{cookie});
+  await expect(unrelated,unrelatedOrigin,'/api/guest/unlock',401,{method:'POST',body:invitation});
+  await expect(unrelated,unrelatedOrigin,'/api/guest/catalog',401,{cookie:guestCookie});
+  await expect(unrelated,unrelatedOrigin,'/api/guest/tours/'+apartment.id+'/images/'+tour.rooms[0].id,401,{cookie:guestCookie});
   await site.query("INSERT INTO uac_policy(key,value,changed_by,changed_at) VALUES('sharing.enabled',1,?,?)",[admin,Date.now()]);
   // Seed private location bytes as an older installation could have stored them.
   const legacyKey=Object.values(photos)[0], cleanSource=await site.readImage(legacyKey);

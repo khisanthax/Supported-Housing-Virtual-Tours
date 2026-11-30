@@ -48,3 +48,6 @@ node official/pilot-gates.mjs PATH_TO_SYNTHETIC_ZIP NEW_CANDIDATE_DIRECTORY
 ```
 
 The command runs local tests only. Store its synthetic output privately. The served-bundle check rejects the published 7742731 template. A passing candidate does not change the public install link.
+
+
+The combined local rehearsal passed on the pilot and the privately assembled template. It ran 112 regression tests, the six-room browser workflow (ten doorway directions), all 22 Local Only browser checks, encrypted migration, and the installation restore checks. An additional independently enrolled agency denied another agency's valid staff session, invitation, guest session, and direct image request. Both candidate builds passed that test. The checked-in development guest server also filters legacy JPEGs and manifests before responding. These results apply to the tested software. The agency's hosted install, people, contracts, and device settings still need review.
