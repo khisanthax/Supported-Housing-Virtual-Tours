@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-11-30 Verified plan and guarded hosted update
+
+PR #54 after b20d3e8. The authenticated rehearsal dashboard showed Free / Current plan and Paid / Upgrade. Read-only inventory: six D1 databases and six KV namespaces before the drill. official/deploy.mjs now stages updates, checks active, latest and candidate binding inventories, verifies D1, KV and DO ownership, detects deployment changes before promotion and reconciles a lost activation response. Five dedicated regression tests passed. Tested the normal update entry point against the first disposable installation, with 100 percent traffic and rollback version verified. Runtime sources and application features unchanged. Next: run complete hosted restore on fresh isolated storage and restore rehearsal routing.
+
 ## 2026-11-30 Option A integration review (PR #54)
 
 Reviewed bc9d2b6 and application abfe8de. Integrated the corrected official/maintenance.mjs from d5de707 and its targeted official/acceptance.mjs coverage without changing the six-room app or its setup UI assertions. Previously, the maintenance helper selected latest-uploaded settings. The integrated helper pins the active deployment, checks storage identity across retries and validates restored KV bytes. Combined official local installation, backup, restore, rollback and maintenance acceptance passed. Both older disposable restore storage pairs are occupied (each has one installation and three KV keys); neither can be overwritten. Current browser plan page asked for sign-in; owner has been asked to authenticate while independent testing continues. Next: guarded update, hosted restore evidence and physical device handoff.
