@@ -16,7 +16,7 @@ archive = git(template, "archive", "--format=zip", TEMPLATE)
 output.mkdir(parents=True, exist_ok=False)
 with zipfile.ZipFile(io.BytesIO(archive)) as source:
     source.extractall(output)
-extras = {"dist/private-tour.js", "dist/photo-privacy.js", "official/update-guard.mjs",
+extras = {"official/bootstrap.mjs", "dist/private-tour.js", "dist/photo-privacy.js", "official/update-guard.mjs",
           "sharing/request-recovery.js", "official/migrations/0008_draft_receipts.sql",
           "official/PILOT.md", "docs/compliance/agency-packet.md"}
 with tempfile.TemporaryDirectory() as tmp:

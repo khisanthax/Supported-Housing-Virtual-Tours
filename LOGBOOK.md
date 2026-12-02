@@ -1,5 +1,13 @@
 # Development log
 
+## 2026-12-02 - Installer guard, dependency patch and first hosted retry (PR #58)
+
+Added official/bootstrap.mjs and targeted tests, integrated the guard in official/deploy.mjs, retained strict established-site binding checks, clarified the setup prompt and project storage names. Confirm dashboard version history from version 1, provider script fingerprint, matching D1/KV names and IDs, D1 creation time, empty stores and stable Worker state. A temporary D1 checkpoint pins this setup to its account, origin and storage. A concurrent build stops; tracked migrations can resume after a failure. Enrollment keeps its existing atomic first-account guard and original deadline.
+
+Twelve installer/update tests passed. The candidate also passed Wrangler local acceptance for enrollment, sign-in, private storage, recovery, retry and isolation. Updated the ws build dependency from 8.21.0 to 8.23.0, retaining Wrangler and Miniflare. All three high findings were the same upstream issue through those packages. ws is in the developer emulator dependency graph; the deployed application does not run a Node ws server. The bundled fflate reader and backup code did not change. Local and hosted npm audits reported zero findings.
+
+The existing private Git-connected repository received only the candidate change by Git cherry-pick. Hosted build c9afe736-512e-4bd7-8a5d-10ce9c3dc355 stopped before database setup. A read-only Cloudflare API probe confirmed KV lists require a minimum limit of ten (code 10028). Fixed the page size and pushed another private build. Public main remains 66e7e0c. Candidate 37567915c4c1d5c88acf0c86454ad5615f747378, tree 884f1d4dc88ff6c80f978c2aae33f7fa7a9275a0. Await live provisioning, enrollment and Gallery results.
+
 ## 2026-12-02 - Bootstrap diagnosis and dependency triage (PR #58)
 
 Read-only checks on the existing disposable build found three consecutive dashboard-template Worker versions with identical script etags. The current script contains only the provider's Hello world response. First two versions had zero bindings, last one had only the temporary setup secret. D1 was created within seconds of this sequence. Reproduced npm audit on the private destination lockfile: one ws vulnerability (GHSA-37g9-w4hg-h9qr) is attributed to ws, Miniflare and Wrangler. Investigate a same-major ws override. Next: narrowly recognize verified bootstrap history and validate isolated storage before writes; keep the normal update guard.

@@ -28,7 +28,7 @@ export function bindingIdentity(bindings,config){
     if(type==='plain_text'){identity=b.text;if(typeof identity!=='string'||identity!==config.vars[b.name])throw Error('Unexpected setting for '+b.name);}
     result.set(b.name,identity);
   }
-  if([...expected.keys()].some(k=>!result.has(k)))throw Error('Incomplete installation binding inventory.');
+  if([...expected.keys()].some(k=>!result.has(k)))throw Error('This Worker is missing required LevelTwo360 settings. Setup stopped to protect existing tours. Give your site owner the build number.');
   return JSON.stringify([...result].sort(([a],[b])=>a.localeCompare(b)));
 }
 
