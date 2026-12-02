@@ -2,6 +2,8 @@
 
 ## 2026-12-02 - Fresh button acceptance plan staged; publication held (PR #58)
 
+Final approval check on plan commit ed130ebcd1b6244bc96c70606e142b3767c04158: both [push checks](https://github.com/khisanthax/Supported-Housing-Virtual-Tours/actions/runs/46981287974) and both [PR checks](https://github.com/khisanthax/Supported-Housing-Virtual-Tours/actions/runs/46981303641) passed. Public main, private rehearsal source, candidate tree and bundle digest still match the release record. The served-asset check passed again and npm audit returned zero findings. The original-password hosted run is waiting for owner approval.
+
 Release verification milestone 3471a0e. Expanded official/INSTALL-COVERAGE.md with the exact revision/tree, release bundle digest, authorized-resource boundary, and step-by-step evidence required before inviting an agency. This is a maintainer record only; the distribution candidate itself is unchanged. Each step will be recorded as passed, failed or not reached, including any provider retry. Successful original-password setup, permanent Administrator sign-in and the Gallery must be observed on the same new site. Manual repair or recovery cannot count for this gate.
 
 Owner approval requested for precisely a41cc232762019e024d79a106a56519c68228fe1 and one new private GitHub destination plus one isolated Workers Free installation. No public release or new hosted resources in this preparation milestone. Current decision: GO to request approval for the rehearsal; NO-GO for offering the public installer to agencies until that fresh hosted run passes. Next action on approval: recheck the public ref, publish the verified tree and start the genuine button run.
