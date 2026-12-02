@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-12-02 - Bootstrap diagnosis and dependency triage (PR #58)
+
+Read-only checks on the existing disposable build found three consecutive dashboard-template Worker versions with identical script etags. The current script contains only the provider's Hello world response. First two versions had zero bindings, last one had only the temporary setup secret. D1 was created within seconds of this sequence. Reproduced npm audit on the private destination lockfile: one ws vulnerability (GHSA-37g9-w4hg-h9qr) is attributed to ws, Miniflare and Wrangler. Investigate a same-major ws override. Next: narrowly recognize verified bootstrap history and validate isolated storage before writes; keep the normal update guard.
+
 ## 2026-12-02 - Official button cloned and built; first deployment blocked (PR #58)
 
 Public template 66e7e0c0ab996c128bbec0f1f0b3dd38c9ace183, tree 5d45bbb1eefc6d1a86aeb1c00124b6a9fc134b04. Used the normal button, connected GitHub account, private destination, new dedicated D1 and KV names, preview builds off, and the labeled temporary password. Cloudflare build 6634c81a-c1be-44ca-a73e-4b77f24deffe cloned the seed, populated the private main branch, installed dependencies and completed npm run build. A separate clone of private main succeeded. All 125 template paths were present; only package.json and wrangler.jsonc had different Git blobs after Cloudflare prepared the destination. npm reported three high-severity dependency findings. Runtime impact was not established.
