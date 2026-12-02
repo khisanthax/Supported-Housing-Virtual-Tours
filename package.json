@@ -4,8 +4,8 @@
   "type": "module",
   "cloudflare": {
     "bindings": {
-      "LT360_INSTALL_KEY": {
-        "description": "Create a unique temporary setup key with your password manager (at least 24 random characters). Save it for the next step. After the build succeeds, open **Visit** or your **workers.dev** website and enter this key to create your Administrator. The setup window lasts 60 minutes from database initialization."
+      "TEMPORARY_ADMIN_PASSWORD": {
+        "description": "temporary password used to create administrator on the next screen. Create and save a random 32-character password now. After deployment, click Visit and enter this same temporary password."
       }
     }
   },

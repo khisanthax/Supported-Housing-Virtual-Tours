@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-12-02 - Plain-language installer password and clone failure diagnosis
+
+Template PR LevelTwo360/leveltwo360-cloudflare-template#1, revision 601aa225f47263a70ffa245b9c6377ce86b5b252, changes the deploy field to TEMPORARY_ADMIN_PASSWORD and describes its purpose. The original field still works for existing installs. The served-asset check, Chromium first-Administrator enrollment and encrypted restore rehearsal passed on the candidate. Five update-guard checks passed. Separately, a reported Cloudflare build failed while cloning an empty destination repository (GitHub returned no branch and HTTP 409 for its commit). The approved public template remains fetchable. No change to the affected account. Check the wizard destination and create a new private copy through the official deploy button; retrying an empty repository cannot install the app. Publication of the replacement awaits exact-revision approval.
+
 ## 2026-11-30 - First agency install link verified for handoff
 
 Fetched the public default branch again. Commit 6930c31339ccfc4317ca15f8cb9bf1bbae72789f and tree fb9f6447fc59109c15281a52046b1c3317761f07 are the approved release, directly after 774273166e49846c6a2e06dd1b00a35a824a93a4. The 125-file Git archive from that public commit matched the clean-install-tested ZIP byte for byte. LICENSE, COPYRIGHT and bundled license texts matched the prior release. The notices update only the fflate version. Confirmed the first-day instructions, Administrator setup, backup guide and agency safety checklist ship in the archive. No differences or fixes required a second template push or regression run.

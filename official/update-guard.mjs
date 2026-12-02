@@ -1,6 +1,6 @@
 const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const variables=['OFFICIAL_DEPLOY','STAFF_AUTH_MODE','STAFF_ACCOUNTS','TOUR_API_BACKEND','TOUR_UAC','DIAGNOSTICS_ENABLED','SCHEMA_REQUIRED'];
-const optionalSecrets=['LT360_INSTALL_KEY','LT360_SETUP_CODE'];
+const optionalSecrets=['TEMPORARY_ADMIN_PASSWORD','LT360_INSTALL_KEY','LT360_SETUP_CODE'];
 
 export function activeDeployment(history){
   const rows=history?.deployments;
