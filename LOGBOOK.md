@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-12-02 - Hosted bootstrap, owner recovery and signed-in Gallery (PR #58)
+
+Cloudflare Workers Builds succeeded on existing disposable private revision 8f40892, build 59a77495-8630-43ff-ac58-aea3c3c99e65. It used candidate 3756791 through the private repository's normal push trigger. The official site's root served the setup screen. Confirmed DB/PHOTOS IDs, StaffLogin class and temporary password binding. No manual schema or Worker code repair. The initial test session had held its generated temporary password in memory and was lost. Exercised the setup page's documented one-time owner recovery flow on this installation instead. Chromium created a permanent Administrator through the live form, signed in and displayed the Apartment Gallery. The original wizard password has not been demonstrated end to end.
+
+Hosted API checks created and reloaded a synthetic six-room tour, made a password-encrypted backup, rejected a wrong backup password, restored a separate apartment and compared all six restored JPEGs. An unassigned Staff Editor was denied account management and draft access. One guest test ended with HTTP 503 during cleanup; investigate before counting guest acceptance. CI passed on 90c397c. Strengthened the bootstrap database lock so competing origins or KV configurations must contend for the same row. Local tests passed again. Next verify the established-site update and synthetic tour on the same Worker. Final template candidate 841fb44e15a1c0623c578e63f23f9ba077e04566, tree 162713842dd46d1c7dedf7156836e3fec49cfcb6, pending owner approval.
+
 ## 2026-12-02 - Installer guard, dependency patch and first hosted retry (PR #58)
 
 Added official/bootstrap.mjs and targeted tests, integrated the guard in official/deploy.mjs, retained strict established-site binding checks, clarified the setup prompt and project storage names. Confirm dashboard version history from version 1, provider script fingerprint, matching D1/KV names and IDs, D1 creation time, empty stores and stable Worker state. A temporary D1 checkpoint pins this setup to its account, origin and storage. A concurrent build stops; tracked migrations can resume after a failure. Enrollment keeps its existing atomic first-account guard and original deadline.

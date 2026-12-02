@@ -15,7 +15,7 @@ function provider(){
 function sample(seed=null){
   const db=new DatabaseSync(':memory:');
   const calls=[];
-  return {db,calls,seed,table:checkpoint(['account','origin','db','kv']),readSeed:async()=>seed,
+  return {db,calls,seed,identity:checkpoint(['identity']),table:checkpoint(['account','origin','db','kv']),readSeed:async()=>seed,
     query:async sql=>db.prepare(sql).all(), keys:async()=>[],migrate:async()=>{calls.push('migrate');db.exec('CREATE TABLE IF NOT EXISTS staff_accounts(name TEXT)');},
     deploy:async()=>calls.push('deploy'),verifyLive:async()=>calls.push('verify')};
 }
@@ -61,6 +61,7 @@ test('interrupted migrations and failed deploy resume only on original storage a
   for(const action of ['migrate','deploy']){
     const f=sample();await assert.rejects(bootstrap({...f,[action]:async()=>{throw Error('interruption');}}));
     await assert.rejects(bootstrap({...f,table:checkpoint(['different'])}));
+    await assert.rejects(bootstrap({...f,identity:checkpoint(['different origin or KV'])}),/different Worker version/);
     await bootstrap(f);assert.equal(f.calls.at(-1),'verify');
   }
 });

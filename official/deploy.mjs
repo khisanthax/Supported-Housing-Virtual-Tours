@@ -45,7 +45,8 @@ async function main(){
   const origin='https://'+config.name+'.'+domain.subdomain+'.workers.dev';
   const settings=await api(root+'/settings',{allowMissing:true});
   const readVersion=async id=>{const v=await api(root+'/versions/'+id);if(v.id!==id)throw Error('Unexpected version response.');return v;};
-  const table=checkpoint([account,origin,db.database_id,kv.id]);
+  const table=checkpoint([account,db.database_id]);
+  const identity=checkpoint([account,origin,db.database_id,kv.id]);
   if(settings===null || seedBindings(settings.bindings)){
     const readSeed=async()=>{
       const current=await api(root+'/settings',{allowMissing:true});
@@ -57,7 +58,7 @@ async function main(){
     const seed=await readSeed();
     if((settings===null)!==(seed===null))throw Error('The Worker changed before setup started.');
     verifyStores(config,await api('/d1/database/'+db.database_id),await api('/storage/kv/namespaces/'+kv.id),seed);
-    await bootstrap({table,seed,readSeed,query,keys:()=>api('/storage/kv/namespaces/'+kv.id+'/keys?limit=10'),
+    await bootstrap({table,identity,seed,readSeed,query,keys:()=>api('/storage/kv/namespaces/'+kv.id+'/keys?limit=10'),
       migrate,deploy:()=>cli(['deploy','--keep-vars=false']),verifyLive:async()=>{
         const active=activeDeployment(await history());
         const bindings=(await readVersion(active.version)).resources.bindings;
@@ -77,8 +78,8 @@ async function main(){
       },migrate,promote:id=>api(root+'/deployments',{body:{strategy:'percentage',versions:[{version_id:id,percentage:100}]}})});
     // Finish a bootstrap whose deploy succeeded but whose final API reply was lost.
     if((await query("SELECT name FROM sqlite_schema WHERE type='table' AND name='"+table+"'")).length){
-      const rows=await query('SELECT expires FROM '+table);
-      if(rows.length===1 && rows[0].expires<Date.now()/1000)await query('DROP TABLE '+table);
+      const rows=await query('SELECT installation,expires FROM '+table);
+      if(rows.length===1 && rows[0].installation===identity && rows[0].expires<Date.now()/1000)await query('DROP TABLE '+table);
     }
     console.log('Verified activation. Rollback Worker version: '+result.rollback);
   }

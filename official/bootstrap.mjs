@@ -37,15 +37,15 @@ export function verifyStores(config, db, kv, seed) {
 }
 
 // This temporary table exists only while provisioning. Its name binds the
-// checkpoint to this account, origin and both storage IDs. CTAS acquires an
+// lock to one database. The row pins the account, origin and both storage IDs. CTAS acquires an
 // exclusive first claim. A crash leaves a bounded lease for the same installer.
 export function checkpoint(identity) {
   return 'lt360_bootstrap_'+createHash('sha256').update(JSON.stringify(identity)).digest('hex');
 }
-export async function bootstrap({table, seed, readSeed, query, keys, migrate, deploy, verifyLive}) {
+export async function bootstrap({table, identity, seed, readSeed, query, keys, migrate, deploy, verifyLive}) {
   const ticket = randomUUID();
   const version = seed?.version ?? 'absent';
-  if (!/^lt360_bootstrap_[a-f0-9]{64}$/.test(table) || !/^(absent|[0-9a-f-]{36})$/.test(version)) throw stopped('Invalid installation identity.');
+  if (![table,identity].every(value=>/^lt360_bootstrap_[a-f0-9]{64}$/.test(value)) || !/^(absent|[0-9a-f-]{36})$/.test(version)) throw stopped('Invalid installation identity.');
   const tables = async () => (await query("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'")).map(r=>r.name);
   async function checkSeed() {
     if (JSON.stringify(await readSeed()) !== JSON.stringify(seed)) throw stopped('The Worker changed during setup.');
@@ -54,7 +54,7 @@ export async function bootstrap({table, seed, readSeed, query, keys, migrate, de
   await checkSeed();
   const names = await tables();
   if (!names.length) {
-    await query(`CREATE TABLE ${table} AS SELECT '${version}' AS version, '${ticket}' AS owner, unixepoch()+1800 AS expires`);
+    await query(`CREATE TABLE ${table} AS SELECT '${version}' AS version, '${identity}' AS installation, '${ticket}' AS owner, unixepoch()+1800 AS expires`);
   } else {
     if (!names.includes(table)) throw stopped('The database already contains data from another setup.');
     // Do not restart initialization over an enrolled or populated database.
@@ -65,7 +65,7 @@ export async function bootstrap({table, seed, readSeed, query, keys, migrate, de
       if (!/^[a-z_0-9]+$/.test(name) || (await query(`SELECT 1 FROM "${name}" WHERE NOT (${defaults.get(name)??'0'}) LIMIT 1`)).length)
         throw stopped('The database contains existing records. Setup will not replace them.');
     }
-    const rows = await query(`UPDATE ${table} SET owner='${ticket}', expires=unixepoch()+1800 WHERE version='${version}' AND expires<=unixepoch() RETURNING owner`);
+    const rows = await query(`UPDATE ${table} SET owner='${ticket}', expires=unixepoch()+1800 WHERE installation='${identity}' AND version='${version}' AND expires<=unixepoch() RETURNING owner`);
     if (rows.length!==1) throw stopped('Another install is active or the saved setup belongs to a different Worker version. Wait before retrying.');
   }
   try {
