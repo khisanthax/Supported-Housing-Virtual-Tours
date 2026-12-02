@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-12-02 - Corrected public installer published; new hosted rehearsal opened
+
+Verified template PR #1, licensed files, setup wording and prior acceptance. Advanced public main directly from 6930c31 to the approved 66e7e0c0ab996c128bbec0f1f0b3dd38c9ace183 (tree 5d45bbb1eefc6d1a86aeb1c00124b6a9fc134b04). GitHub reports PR #1 merged. Both published deploy links use the branded template. The official URL returned 307 to the correct Cloudflare setup flow. No destination repository, build ID or fresh enrollment has been verified at this point. The next step is to sign in to the approved Free account in the provider wizard. A successful self-service result requires its own private copy, build and signed-in Gallery.
+
 ## 2026-12-02 - Failed branch checkout independently reproduced
 
 A real, read-only git clone requesting main from the public destination named in the screenshot exited 128: Remote branch main not found in upstream origin. The same checkout of the official branded source passed. This establishes the current destination failure separately from the provider's generic error; it does not reveal why that destination was linked. No user action is needed to reproduce this error again. Template review commit 66e7e0c, tree 5d45bbb1eefc6d1a86aeb1c00124b6a9fc134b04; public main remains 6930c31.
