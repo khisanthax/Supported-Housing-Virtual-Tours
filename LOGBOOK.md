@@ -1,5 +1,15 @@
 # Development log
 
+## 2026-12-02 - Hosted invitation replay passed; fresh button release gate remains open (PR #58)
+
+Source fix 85525785ec90b62bcef46d06f8d06b80aec3fa68 passed 124/124 Node regression tests and all four GitHub checks (push/PR test and Local Only browser jobs). Candidate a41cc232762019e024d79a106a56519c68228fe1 built locally, passed exact-distribution Wrangler acceptance and npm audit (zero findings). Additional source-only acceptance assertions in this entry passed against the same candidate: expired recovery code rejected, valid owner recovery after original password expiry, lost enrollment acknowledgment followed by reopening/sign-in, one account after replay, and refusal to back up an unclaimed site. No shipped code changed after the hosted build.
+
+Cloudflare build 3a7c83c4-1e3d-4a95-be30-0daa08ad296f failed before clone. The dashboard reported the build token's owner had left the organization. Manual retry 59494061-490c-406c-903b-b718d23e4ed6 of the same private source 94a61ad05ed6fe3ef578874a86b56f8d6f9c4470 succeeded with the same selected build token and no permission or configuration change. That initial message alone does not establish account departure or permanent token loss. Active rehearsal version 407f9dec-2dea-48a4-8a51-a9c0b02746a1. Verified rollback version 0160e3fa-5beb-4ecb-b19d-53f9d69a0981.
+
+Focused live test on the established disposable site: staff sign-in, synthetic share creation/unlock, one authorized apartment, hidden second apartment image and guest denial at the staff endpoint passed. Authorized revoke and repeat revoke both returned 200 with one persisted revision change. Existing guest catalog and image requests returned 401 immediately. Independent final D1 count matched the starting totals of two apartments, 12 photos, two accounts and no active invitations. No production site or public template changed. The historical 503 cause remains undetermined. Monitoring details and both build records are in official/INSTALL-COVERAGE.md.
+
+Verdict: hold the current public installer for agency use. It still points at 66e7e0c, which previously stopped on Cloudflare's placeholder. Final gate requires approval to publish the exact tested candidate and create one fresh private repository and isolated Free installation. Preserve the original temporary password before clicking Deploy, then prove setup, sign-in and Gallery through the public button. A successful established-site update or owner recovery cannot close this gate.
+
 ## 2026-12-02 - Install preflight, revoke retry and 24-scenario audit (PR #58)
 
 Following evidence commit 7b38617, added [the installation coverage matrix](official/INSTALL-COVERAGE.md). It distinguishes live, simulated, workaround and missing evidence for all 24 cases. Updated the site-owner guide on GitHub access, saving the original temporary password, closing the tab, and retrying the same build.

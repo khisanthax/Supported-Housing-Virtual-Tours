@@ -97,8 +97,9 @@ try {
   const source=await readFile(join(bundle,'worker.js'),'utf8');
   const first=runtime(source,{...vars,TEMPORARY_ADMIN_PASSWORD:code});resources.push(first);
   const second=runtime(source,{...vars,LT360_SETUP_CODE:otherCode});resources.push(second);
-  const disabled=runtime(source,vars);resources.push(disabled);
-  const expired=runtime(source,{...vars,TEMPORARY_ADMIN_PASSWORD:code});resources.push(expired);
+  const staleRecovery=randomBytes(32).toString('base64url')+'.'+(Date.now()-60000);
+  const disabled=runtime(source,{...vars,LT360_SETUP_CODE:staleRecovery});resources.push(disabled);
+  const expired=runtime(source,{...vars,TEMPORARY_ADMIN_PASSWORD:code,LT360_SETUP_CODE:otherCode});resources.push(expired);
   const site=await toSite(first,origin), target=await toSite(second,restoredOrigin);
   await prepare(site.db);await prepare(target.db);
   await prepare(await disabled.getD1Database('DB'));await prepare(await expired.getD1Database('DB'));
@@ -108,6 +109,7 @@ try {
   await expect(first,origin,'/api/staff/accounts',503);
   await expect(first,origin,'/api/official/enroll',403,{method:'POST',body:{code:otherCode,username:'outsider',password}});
   await expect(disabled,origin,'/api/official/enroll',403,{method:'POST',body:{code,username:'outsider',password}});
+  await expect(disabled,origin,'/api/official/enroll',403,{method:'POST',body:{code:staleRecovery,username:'outsider',password}});
   await expect(first,origin,'/api/official/enroll',400,{method:'POST',source:'https://outside.example',body:{code,username:'outsider',password}});
   assert.equal((await site.query('SELECT count(*) n FROM staff_accounts'))[0].n,0);
   assert.equal((await site.query('SELECT count(*) n FROM official_installation'))[0].n,0);
@@ -117,6 +119,13 @@ try {
   await expiredDb.exec('UPDATE official_setup_window SET expires=0');
   await prepare(expiredDb);
   await expect(expired,origin,'/api/official/enroll',403,{method:'POST',body:{code,username:'outsider',password}});
+  const recoveryInput={method:'POST',body:{code:otherCode,username:'recovery-owner',password}};
+  // Model an owner who missed the success reply, reopened the address, and retried.
+  await expect(expired,origin,'/api/official/enroll',200,recoveryInput);
+  assert.equal((await expect(expired,origin,'/',303)).headers.get('Location'),'/staff');
+  await expect(expired,origin,'/api/official/enroll',409,recoveryInput);
+  assert.equal((await expiredDb.prepare('SELECT count(*) n FROM staff_accounts').first()).n,1);
+  await expect(expired,origin,'/api/staff/sign-in',200,{method:'POST',body:{username:'recovery-owner',password}});
   const raced=await Promise.all(['owner','other'].map(username=>send(first,origin,'/api/official/enroll',{method:'POST',body:{code,username,password}})));
   assert.deepEqual(raced.map(item=>item.status).sort(),[200,409]);
   const admin=(await site.query('SELECT username FROM staff_accounts'))[0].username;
@@ -191,6 +200,7 @@ try {
   const pair=generateKeyPairSync('rsa',{modulusLength:3072});
   const backup=join(path,'installation.lt360backup');
   const options={path:backup,publicKey:pair.publicKey.export({format:'jwk'})};
+  await assert.rejects(backUp(target,options),/initialized installation/);
   const getImage=site.readImage;
   await site.query('CREATE TABLE lt360_bootstrap_synthetic(owner TEXT)');
   await assert.rejects(backUp(site,options),/write barrier/);
