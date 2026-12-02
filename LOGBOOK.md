@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-12-02 - Independent reliability and security audit opened
+
+Created `codex/leveltwo360-independent-audit` in a separate worktree at PR #58 head `eefa5cc` after reading the current logbook, architecture and operating guides. GitHub source main was `43e94ae`. GitHub API and Git both show public template main `a41cc232762019e024d79a106a56519c68228fe1`, tree `636a20a91a9f6e65496360ca9687492339788c6b`. This supersedes the unpublished-candidate premise. The PR log records the owner-approved publication and start of one newly authorized hosted rehearsal. Original-password setup and the rest of that hosted journey were still pending in the latest receipt.
+
+Recorded an architecture-first [failure map](docs/INDEPENDENT-AUDIT.md) before opening the test cases. Initial priorities are ambiguous success, resource and version identity, permission revocation, and interrupted media/backup operations. No defect is confirmed by that map. Next: compare the executable public tree with the PR, inspect harness behavior, and target high-impact failures locally.
+
 ## 2026-12-02 - Approved public installer published; fresh acceptance started (PR #58)
 
 The owner approved exactly one public template release, one new private GitHub copy and one isolated Workers Free test installation. Step 1 PASS at 23:01:13 UTC: verified public main at 66e7e0c, bundle checksum and fast-forward ancestry, published a41cc232762019e024d79a106a56519c68228fe1, then read back that commit and tree 636a20a91a9f6e65496360ca9687492339788c6b from the public GitHub API. No source changes or manual deployment. Steps 2–6 are pending. Next: official Deploy button, original setup password and first Administrator sign-in at the new site.
