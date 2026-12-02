@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-12-02 - Failed branch checkout independently reproduced
+
+A real, read-only git clone requesting main from the public destination named in the screenshot exited 128: Remote branch main not found in upstream origin. The same checkout of the official branded source passed. This establishes the current destination failure separately from the provider's generic error; it does not reveal why that destination was linked. No user action is needed to reproduce this error again. Template review commit 66e7e0c, tree 5d45bbb1eefc6d1a86aeb1c00124b6a9fc134b04; public main remains 6930c31.
+
 ## 2026-12-02 - Browser rehearsal teardown (PR #58)
 
 At 0924a45 the CI regression job passed, but Chromium reported an already-handled route during the setup rehearsal. Updated the test harness to wait for the sign-in page to settle and drain routes on both success and failure before closing Chromium. No installer or permission changes. Verify on CI before accepting the harness change.
