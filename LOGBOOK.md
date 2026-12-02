@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-12-02 - Fresh site submitted through the public Deploy button (PR #58)
+
+Publication receipt eefa5cc. Steps 2 and 3: confirmed the authorized account's Workers plans screen showed Free / Current plan, opened the published template through deploy.workers.cloudflare.com, and selected the existing GitHub connection. Selected a new private repository, new project and new D1 and KV names. Preview builds and read replication were off. Generated separate test credentials, saved them with Windows user-level protection and verified successful recovery of both before deployment. Entered the saved original temporary password in the wizard. One wizard submission at 23:04:13 UTC. Cloudflare started build 5c85154c-3ce7-473d-b1a7-a714db9dd062 at 23:04:32 UTC. Clone, storage identity, deployment and enrollment still require verification. No manual repair or recovery.
+
 ## 2026-12-02 - Approved public installer published; fresh acceptance started (PR #58)
 
 The owner approved exactly one public template release, one new private GitHub copy and one isolated Workers Free test installation. Step 1 PASS at 23:01:13 UTC: verified public main at 66e7e0c, bundle checksum and fast-forward ancestry, published a41cc232762019e024d79a106a56519c68228fe1, then read back that commit and tree 636a20a91a9f6e65496360ca9687492339788c6b from the public GitHub API. No source changes or manual deployment. Steps 2–6 are pending. Next: official Deploy button, original setup password and first Administrator sign-in at the new site.
