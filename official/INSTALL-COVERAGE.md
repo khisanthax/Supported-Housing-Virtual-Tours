@@ -50,4 +50,22 @@ For the owner, record UTC time, HTTP method, route **pattern**, build/version, s
 
 ## Final button test
 
-Use a new private source copy and new independent storage on Workers Free once authorized. Record the public default revision, copied commit, build ID, storage identities privately, and active version. Save the original temporary password in an approved password manager before submitting. Follow the normal button and build, use **Visit**, enroll with that password, sign in and confirm the Gallery. Do not repair this run manually or substitute recovery. Keep the test site and its evidence. GitHub first-time onboarding and organization-specific restrictions must be checked in the agency’s own account if applicable.
+**Status: awaiting owner approval.** The only critical first-install feature without hosted proof is enrollment with the original temporary password. The whole chain still needs one clean run on the exact public candidate. An existing user with the authorized GitHub connection is in scope. First-time GitHub signup and organization-specific consent or SSO policies remain separate cases.
+
+| Release record | Verified value |
+|---|---|
+| Public default branch before release | `66e7e0c0ab996c128bbec0f1f0b3dd38c9ace183` |
+| Candidate commit | `a41cc232762019e024d79a106a56519c68228fe1` |
+| Candidate tree | `636a20a91a9f6e65496360ca9687492339788c6b` |
+| Reviewed Git bundle SHA-256 | `82c3e27c965e4566824df812eaa9c4a8314143ddfa30889e13619ce2f1bec351` |
+
+After the owner approves publication and one new private GitHub copy plus one isolated Workers Free installation, record **Pass**, **Fail** or **Not reached** and UTC time for each step in the LOGBOOK.
+
+1. Recheck public main and the candidate tree. Stop on drift. Fast-forward the public template to the exact candidate. Read back its default commit and tree. Verify the [official Deploy button](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2FLevelTwo360%2Fleveltwo360-cloudflare-template) selects that repository.
+2. Open that button. Confirm the intended account is on Workers Free. Use the normal GitHub connection and let the wizard create one **new private copy** with a unique name. Choose a new Worker and new D1 and KV stores; keep the login Durable Object local to it. Stop if the wizard requests payment, wider access, or reuse of a site or store.
+3. Before clicking **Deploy**, generate the temporary password, save it in approved secure storage, and verify it can be retrieved. Enter that same value in the deployment form. Keep the permanent Administrator password separate. Keep both out of the test notes, screenshots, Git and chat.
+4. Submit once. Verify the private copy contains the reviewed source and the private default branch has a commit. Record the build ID and the outcome of clone, dependency installation, asset build, migrations, and Worker deployment. Record the active version. Verify the new D1, KV and login bindings belong to this Worker and differ from the retained sites; keep private identifiers in the operator record.
+5. Choose **Visit**. Confirm the new site presents first Administrator setup. Enter the original saved temporary password within the setup window. Create one synthetic Administrator and sign in with its permanent password. Confirm that the signed-in **Apartment Gallery** appears on this same origin. Reopen the site and confirm setup is closed. Record only the outcome and safe evidence.
+6. Mark the gate passed only if steps 1–5 succeeded together. If a step fails, record the first error and stages not reached, keep the test resources, and hold agency invitations. Record any provider retry as a separate attempt. A repaired repository, manual migration, direct deployment or owner recovery does not qualify as a clean first run.
+
+The scope is synthetic installation acceptance. Permission to use real apartment photographs, staff access and backup arrangements remain agency decisions.

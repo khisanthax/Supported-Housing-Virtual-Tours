@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-12-02 - Fresh button acceptance plan staged; publication held (PR #58)
+
+Release verification milestone 3471a0e. Expanded official/INSTALL-COVERAGE.md with the exact revision/tree, release bundle digest, authorized-resource boundary, and step-by-step evidence required before inviting an agency. This is a maintainer record only; the distribution candidate itself is unchanged. Each step will be recorded as passed, failed or not reached, including any provider retry. Successful original-password setup, permanent Administrator sign-in and the Gallery must be observed on the same new site. Manual repair or recovery cannot count for this gate.
+
+Owner approval requested for precisely a41cc232762019e024d79a106a56519c68228fe1 and one new private GitHub destination plus one isolated Workers Free installation. No public release or new hosted resources in this preparation milestone. Current decision: GO to request approval for the rehearsal; NO-GO for offering the public installer to agencies until that fresh hosted run passes. Next action on approval: recheck the public ref, publish the verified tree and start the genuine button run.
+
 ## 2026-12-02 - Candidate and hosted source reconciled for owner review (PR #58)
 
 Rechecked public default main at 66e7e0c0ab996c128bbec0f1f0b3dd38c9ace183, source main at 43e94ae, PR at 5f4786d with four green checks, and private rehearsal main at 94a61ad. The previously recorded 124/124 regressions and exact-distribution acceptance apply. The last source change touched only the log, matrix and acceptance harness. npm audit of the candidate lockfile today reported zero findings. No new application, dependency or license revision was needed.
