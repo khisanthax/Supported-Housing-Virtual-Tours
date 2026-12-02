@@ -3,7 +3,7 @@
 ## First day with your test site
 
 1. Ask your agency to name a site owner, an Administrator, and a backup contact. Use made-up rooms for these steps.
-2. Wait for the owner to confirm the approved version is live at the [official install link](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fkhisanthax%2Fleveltwo360-cloudflare-template). Sign in with the agency account. Choose Workers Free, a new site, and new storage. Stop if the screen asks for payment.
+2. Wait for the owner to confirm the approved version is live at the [official install link](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2FLevelTwo360%2Fleveltwo360-cloudflare-template). Sign in with the agency account. Choose Workers Free, a new site, and new storage. Stop if the screen asks for payment.
 3. Save the temporary password in the agency password manager. Click **Deploy**. When the build passes, click **Visit**. Enter the temporary password within one hour. Pick a username and a different password for the first Administrator.
 4. Add a test staff member. Assign one test apartment. Sign in as that person. Check that they can open it and cannot open another unit.
 5. Upload test photos. Check each room and doorway. Review the photos before you publish. Make a guest link for one test unit. Open it in a private window. Revoke it. Check that the guest can no longer open a room.
@@ -12,7 +12,7 @@
 
 ## Before inviting an agency
 
-- Confirm the agency is eligible under the source-available license. The agency appoints a Cloudflare and GitHub installation owner, a LevelTwo360 Administrator and a recovery contact. [Approved license](https://github.com/khisanthax/leveltwo360-cloudflare-template/blob/774273166e49846c6a2e06dd1b00a35a824a93a4/LICENSE)
+- Confirm the agency is eligible under the source-available license. The agency appoints a Cloudflare and GitHub installation owner, a LevelTwo360 Administrator and a recovery contact. [Approved license](https://github.com/LevelTwo360/leveltwo360-cloudflare-template/blob/774273166e49846c6a2e06dd1b00a35a824a93a4/LICENSE)
 - Share the reviewed Deploy link and the [installation and maintenance guide](README.md). Use the verified Workers Free environment for the limited pilot. The project does not ask for plan proof as part of setup.
 - Before loading real content, run an agency-owned rehearsal with a synthetic apartment. Confirm the Administrator can sign in, a scoped staff member sees only assigned content, and a guest can open and then lose access to a published test tour.
 - Have the agency's infrastructure operator make and verify an encrypted backup and rehearse recovery into an unclaimed installation with separate storage. Record the installed source revision, website address and backup receipt. Store the recovery private key separately in agency-controlled storage.
@@ -22,7 +22,8 @@
 
 | What you see | What to do |
 | --- | --- |
-| GitHub asks which repositories Cloudflare can access | Use the agency's account or organization and select only approved repositories. If GitHub requires an existing selection before the new destination exists, use a private empty repository controlled by the agency. Confirm that the new deployment repository is private before continuing. |
+| GitHub asks which repositories Cloudflare can access | A repository is a folder for app code. This screen grants access. Your site should be built from the new private copy of LevelTwo360. If the only choice is an empty folder or another project, pause and ask your site owner for help. |
+| The build stops at **Cloning** | Save the build number. Ask your site owner to check which folder and branch Cloudflare tried to read. An empty folder has no app to install. Keep the site and storage. Retry the same build only after the owner confirms the right files are there and Cloudflare can read them. |
 | The build failed | Open the failed build and read the first error. If the project and storage were created, use the existing Worker and its build retry. Keep the same D1 and KV bindings. |
 | The build succeeded | Open the printed `workers.dev` address or use **Visit**. On a new install, the website opens Administrator setup. |
 | The temporary password is rejected | Check the saved temporary password and confirm you opened the new installation. The temporary password expires one hour after migration. For an expired or lost temporary password, use **I lost my temporary password or setup expired** and follow the Worker-owner recovery steps. Once the Administrator is created, use Staff sign-in. |

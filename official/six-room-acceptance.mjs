@@ -12,7 +12,7 @@ import {unzipSync} from '../dist/vendor/backup-crypto.js';
 import {inspectJpeg} from '../dist/tour-package.js';
 const [archive,output]=process.argv.slice(2);
 if(!archive||!output) throw Error('Supply the six-room ZIP and a private local output folder.');
-const root=resolve(import.meta.dirname,'..');
+const root=resolve(process.env.LT360_ACCEPTANCE_ROOT ?? resolve(import.meta.dirname,'..'));
 await mkdir(output,{recursive:true});
 const run=await mkdtemp(join(resolve(output),'acceptance-'));
 const cfg=JSON.parse(await readFile(join(root,'wrangler.jsonc'),'utf8'));

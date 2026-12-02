@@ -6,13 +6,17 @@ A full restore cleans old photos and opens with all tours in draft and old guest
 
 ## Before you start
 
+Your agency site owner sets this up once. Start at the [LevelTwo360 install button](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2FLevelTwo360%2Fleveltwo360-cloudflare-template). GitHub keeps a private copy of the app code for updates. Cloudflare runs the site. Choose a name for your agency's new copy. If the screen asks you to build from an empty folder, stop. Your site needs the files from the LevelTwo360 template.
+
+When the build passes, choose **Visit**. Use your saved temporary password to create your first Administrator. Staff can then sign in on the agency site. Your agency owns the site and its photos. Keep photos, passwords and backups out of GitHub. For help, give your site owner the build number and the step that stopped. Ask your backup contact to save and test an encrypted backup.
+
 Choose an installation owner authorized to manage the agency’s GitHub organization and Cloudflare account. Give a second authorized agency employee recovery access to both. Everyday staff sign in to LevelTwo360 separately.
 
 Cloudflare manages your subscription. The limited pilot uses Workers Free, which passed hosted acceptance. The owner deferred Workers Paid hosted testing for a separate run. Setup requires Workers Builds, Worker assets, D1, KV and SQLite Durable Objects. Free usage limits can interrupt service. Paid usage and builds can incur charges. Your agency monitors usage and costs. [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
 
 ## Deploy from the official button
 
-Use the official link for the reviewed public template. Cloudflare copies the default branch into your agency repository. [Deploy LevelTwo360](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fkhisanthax%2Fleveltwo360-cloudflare-template)
+Use the official link for the reviewed public template. Cloudflare copies the default branch into your agency repository. [Deploy LevelTwo360](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2FLevelTwo360%2Fleveltwo360-cloudflare-template)
 
 Enter your permanent Administrator password only on the LevelTwo360 site after deployment.
 
