@@ -1,5 +1,15 @@
 # Development log
 
+## 2026-12-02 - Candidate and hosted source reconciled for owner review (PR #58)
+
+Rechecked public default main at 66e7e0c0ab996c128bbec0f1f0b3dd38c9ace183, source main at 43e94ae, PR at 5f4786d with four green checks, and private rehearsal main at 94a61ad. The previously recorded 124/124 regressions and exact-distribution acceptance apply. The last source change touched only the log, matrix and acceptance harness. npm audit of the candidate lockfile today reported zero findings. No new application, dependency or license revision was needed.
+
+Reconstructed candidate a41cc232762019e024d79a106a56519c68228fe1 (tree 636a20a91a9f6e65496360ca9687492339788c6b) in a new local bare repository from the current public history and existing reviewed bundle. Git bundle verification, strict object check and fast-forward ancestry passed. Bundle SHA-256: 82c3e27c965e4566824df812eaa9c4a8314143ddfa30889e13619ce2f1bec351. All 126 tracked paths matched the hosted private source. 124 Git entries were identical; parsed differences in the other two were confined to the project name in package.json and the Worker name, database name/ID and photo namespace ID in wrangler.jsonc. All executable files, migrations, the dependency lock, assets and documentation matched.
+
+All seven license, copyright and third-party notice files matched public main. Reviewed the shipped install, first-day, privacy and backup guides. Verified served backup reader and privacy modules, staff password mode, access controls, private store declarations, preview URLs disabled and no Help Hub binding. The env example contains no assigned values. These are source and local artifact checks. Prior hosted evidence covers the existing disposable installation.
+
+Build 3a7c83c4 stopped before clone with a provider token message; retry 59494061 of the same source passed on the same selected token. The private commit's Cloudflare check links to the successful retry. There is no evidence establishing token loss, a membership change or the provider's underlying cause. No token or permission change. Next: record the fresh public-button run plan, request publication and new-site approval, and hold agency invitations until original-password enrollment is verified on the exact candidate.
+
 ## 2026-12-02 - Hosted invitation replay passed; fresh button release gate remains open (PR #58)
 
 Source fix 85525785ec90b62bcef46d06f8d06b80aec3fa68 passed 124/124 Node regression tests and all four GitHub checks (push/PR test and Local Only browser jobs). Candidate a41cc232762019e024d79a106a56519c68228fe1 built locally, passed exact-distribution Wrangler acceptance and npm audit (zero findings). Additional source-only acceptance assertions in this entry passed against the same candidate: expired recovery code rejected, valid owner recovery after original password expiry, lost enrollment acknowledgment followed by reopening/sign-in, one account after replay, and refusal to back up an unclaimed site. No shipped code changed after the hosted build.
