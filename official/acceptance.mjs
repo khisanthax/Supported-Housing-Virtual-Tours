@@ -323,8 +323,8 @@ try {
     const runner=runtime(source,{...vars,TEMPORARY_ADMIN_PASSWORD:code});resources.push(runner);
     await prepare(await runner.getD1Database('DB'));
     const browser=await chromium.launch();
+    const page=await browser.newPage({viewport:{width:390,height:844}});
     try{
-      const page=await browser.newPage({viewport:{width:390,height:844}});
       const failures=[];
       page.on('pageerror',error=>failures.push(error.message));
       await page.route('**/*',async route=>{
@@ -353,10 +353,13 @@ try {
       assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
       await page.getByRole('link',{name:'Sign in to LevelTwo360'}).click();
       await page.getByRole('button',{name:'Sign in',exact:true}).waitFor();
+      await page.waitForLoadState('networkidle');
       assert.deepEqual(failures,[]);
-      await page.unrouteAll({behavior:'wait'});
       console.log('Option A Chromium acceptance passed at a 390 px viewport.');
-    }finally{await browser.close();}
+    }finally{
+      try{await page.unrouteAll({behavior:'wait'});}
+      finally{await browser.close();}
+    }
   }
   console.log('Option A local acceptance passed: Wrangler migrations and retry, real Worker/D1/KV/SQLite Durable Objects, owner-only atomic enrollment, sign-in, private draft/photo upload, verified encrypted recovery, restore retry and isolation, revised Worker with retained data.');
 } finally {

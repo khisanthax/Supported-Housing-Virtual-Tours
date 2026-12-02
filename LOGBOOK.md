@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-12-02 - Browser rehearsal teardown (PR #58)
+
+At 0924a45 the CI regression job passed, but Chromium reported an already-handled route during the setup rehearsal. Updated the test harness to wait for the sign-in page to settle and drain routes on both success and failure before closing Chromium. No installer or permission changes. Verify on CI before accepting the harness change.
+
 ## 2026-12-02 - Installer investigation, copy checks and agency handoff (PR #58)
 
 Investigation: build d6d69d5e stopped while fetching its empty destination before installation. A fresh Git probe found no selected branch. Source main at 6930c31 remained readable after transfer, and the branded link returned 307 with the correct repository. The public destination predates the test. The detailed provider-side trigger and app permissions remain unavailable; the affected account was outside the authorized CLI accounts and the dashboard required sign-in. One actual documentation defect was telling operators to select an empty repository during GitHub permission setup. Its role in this specific attempt is unknown.
