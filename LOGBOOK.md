@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-12-02 - Fresh clone, first build and isolated deployment passed (PR #58)
+
+Step 2 PASS. The button created a private GitHub repository at 23:04:22 UTC. An independent clone of its populated main at 204e69116a40dc305949f6a37bc24ab36067b932 passed the reviewed-source copy check. Step 3 PASS: saved original setup credential supplied before the only Deploy submission. Step 4 PASS: dashboard build 5c85154c-3ce7-473d-b1a7-a714db9dd062 cloned the organization template, installed dependencies with zero audit findings, built assets and completed the deployment on the first attempt. Active version 567b43a4-5f43-4298-8ac2-1866bd4b44db created at 23:05:34 UTC. D1 was created at 23:04:20 UTC. Read-only verification at 23:07:30 UTC found eight migrations, zero setup checkpoints, zero installations claimed, zero staff, photos, tours and shares. D1/KV IDs matched the new source configuration, StaffLogin ownership checked, and all three resource identities differed from those of the three earlier rehearsals. Temporary secret binding present; Help Hub absent.
+
+The dashboard build output supplied the workers.dev site address. Opening this address went directly to the first Administrator form. Next: use the original temporary password in this form, perform a separate password sign-in, confirm the Gallery and that setup cannot reopen.
+
 ## 2026-12-02 - Fresh site submitted through the public Deploy button (PR #58)
 
 Publication receipt eefa5cc. Steps 2 and 3: confirmed the authorized account's Workers plans screen showed Free / Current plan, opened the published template through deploy.workers.cloudflare.com, and selected the existing GitHub connection. Selected a new private repository, new project and new D1 and KV names. Preview builds and read replication were off. Generated separate test credentials, saved them with Windows user-level protection and verified successful recovery of both before deployment. Entered the saved original temporary password in the wizard. One wizard submission at 23:04:13 UTC. Cloudflare started build 5c85154c-3ce7-473d-b1a7-a714db9dd062 at 23:04:32 UTC. Clone, storage identity, deployment and enrollment still require verification. No manual repair or recovery.
