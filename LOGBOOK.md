@@ -1,5 +1,15 @@
 # Development log
 
+## 2026-12-02 - Install preflight, revoke retry and 24-scenario audit (PR #58)
+
+Following evidence commit 7b38617, added [the installation coverage matrix](official/INSTALL-COVERAGE.md). It distinguishes live, simulated, workaround and missing evidence for all 24 cases. Updated the site-owner guide on GitHub access, saving the original temporary password, closing the tab, and retrying the same build.
+
+The source-copy checker now accepts only the provider package-name change while checking build scripts and dependencies. The official deploy command checks raw settings before remote mutations, rejects a pre-existing database view during bootstrap, and checks for an active maintenance lock before staging an update. Official gate 503s carry a safe reason and responding hop. Authorized repeat revocation of an already revoked invitation now acknowledges success without another revision change. No migration or credential change. Runtime changes are in cloudflare/official-installation.mjs and worker.mjs. Guards are in official/{bootstrap,deploy,update-guard,check-install-copy}.mjs.
+
+17/17 focused Node tests passed. The built distribution passed local Wrangler/Miniflare acceptance, including concurrent original-password claims, cross-site isolation, revocation replay, immediate loss of guest access, backup refusal on an unfinished install checkpoint and confirmed lock release, encrypted restore and interrupted restore retry. npm audit of the candidate reported zero vulnerabilities. Local candidate a41cc232762019e024d79a106a56519c68228fe1, tree 636a20a91a9f6e65496360ca9687492339788c6b, retains the distribution-specific legal route. Verified its Git bundle. Public main still 66e7e0c. The prior candidate 841fb44 is superseded by these reviewed changes.
+
+Verified existing disposable origin, D1/KV bindings, login object, active version, two apartments, 12 photo records, two staff and zero live invitations before the hosted check. Private copy 94a61ad passed the committed-file comparison before pushing through its existing build connection. Next: check the build and live revoke/replay. Fresh public-button acceptance requires owner authorization for this exact release and one new private copy and isolated Workers Free site. No recovery substitution.
+
 ## 2026-12-02 - Installer reliability audit opened (PR #58)
 
 Verified PR head c3e4596 and its four passing checks, source main 43e94ae, public template 66e7e0c and unpublished 841fb44 (tree 162713842dd46d1c7dedf7156836e3fec49cfcb6). The populated private destination and guarded update are hosted evidence. Original-password onboarding is emulator evidence only. A fresh destination and release have no current authorization.

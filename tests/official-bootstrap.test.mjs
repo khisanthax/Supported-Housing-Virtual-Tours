@@ -57,6 +57,13 @@ test('concurrent build cannot migrate and deploy while claim is held',async()=>{
   await bootstrap({...f,migrate:async()=>{await assert.rejects(bootstrap(f),/active/);await f.migrate();}});
   assert.deepEqual(f.calls,['migrate','deploy','verify']);
 });
+test('a pre-existing view with no user tables stops initial provisioning',async()=>{
+  const f=sample();
+  f.db.exec('CREATE VIEW existing_agency_view AS SELECT 1 AS value');
+  await assert.rejects(bootstrap(f),/saved objects/);
+  assert.deepEqual(f.calls,[]);
+  assert.equal(f.db.prepare('SELECT value FROM existing_agency_view').get().value,1);
+});
 test('interrupted migrations and failed deploy resume only on original storage and version',async()=>{
   for(const action of ['migrate','deploy']){
     const f=sample();await assert.rejects(bootstrap({...f,[action]:async()=>{throw Error('interruption');}}));

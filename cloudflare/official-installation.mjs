@@ -13,7 +13,11 @@ const headers = {
 };
 const answer = (value, status = 200) => Response.json(value, {status, headers});
 const redirect = path => new Response(null, {status:303, headers:{...headers, Location:path}});
-const blocked = () => answer({error:'Setup is incomplete. Ask your installation owner to check the Cloudflare build and open /setup.'}, 503);
+function unavailable(code,message,privateActor) {
+  return Response.json({error:message},{status:503,headers:{...headers,'X-Error-Code':code,
+    'X-Install-Gate':privateActor?'object':'worker'}});
+}
+const blocked = privateActor => unavailable('SETUP_INCOMPLETE','Setup is incomplete. Ask your site owner to check the build and open the site again.',privateActor);
 const isWorkerOrigin = url => url.protocol === 'https:' && /^([a-z0-9-]+\.){2}workers\.dev$/.test(url.hostname) && !url.port;
 
 function validCode(configured, submitted, now) {
@@ -97,10 +101,16 @@ export async function officialRequest(request, env, serve, derivePassword, priva
   try {
     if (!privateActor && method === 'GET' && ['setup.js','setup.css'].some(file=>pathname==='/official/'+file))
       return asset(env, request, pathname.slice('/official/'.length));
-    const db = env.DB.withSession('first-primary');
-    const state = await db.prepare(`SELECT i.*, EXISTS(SELECT 1 FROM official_restore) restoring
-      FROM (SELECT 1 as anchor) LEFT JOIN official_installation i ON i.id=anchor`).first();
-    if (state.restoring) return answer({error:'The agency installation is being restored or backed up. Try again after maintenance.'},503);
+    let db,state;
+    try {
+      db=env.DB.withSession('first-primary');
+      state=await db.prepare(`SELECT i.*, EXISTS(SELECT 1 FROM official_restore) restoring
+        FROM (SELECT 1 as anchor) LEFT JOIN official_installation i ON i.id=anchor`).first();
+      if (!state) throw Error('Missing installation state');
+    } catch {
+      return unavailable('INSTALL_STATE_UNAVAILABLE','We could not check the site right now. Wait a moment and try again.',privateActor);
+    }
+    if (state.restoring) return unavailable('INSTALL_MAINTENANCE','A backup or restore is in progress. Try again when it ends.',privateActor);
     if (state.installation_id) {
       if (state.origin !== url.origin || !idPattern.test(state.installation_id) || !keyPattern.test(state.guest_key))
         return answer({error:'The installation address or configuration changed. Contact your Cloudflare operator.'},403);
@@ -108,16 +118,16 @@ export async function officialRequest(request, env, serve, derivePassword, priva
       if (pathname === '/api/official/enroll') return answer({error:'Setup is complete. Sign in with your existing account.'},409);
       return serve(request, {...env, INSTALLATION_MODE:'agency', INSTALLATION_ID:state.installation_id, APP_ORIGIN:state.origin, GUEST_CODE_KEY:state.guest_key});
     }
-    if (privateActor) return blocked();
+    if (privateActor) return blocked(privateActor);
     if (method === 'GET' && pathname === '/') return redirect('/setup');
     if (method === 'GET' && pathname === '/setup') return asset(env, request, 'setup.html');
     if (method === 'POST' && pathname === '/api/official/enroll') {
       const schema = await db.prepare('SELECT count(*) n,min(version) minimum,max(version) maximum FROM app_migrations').first();
-      if (!env.PHOTOS || !env.STAFF_LOGIN || schema?.minimum !== 1 || schema.n !== Number(env.SCHEMA_REQUIRED) || schema.maximum !== schema.n) return blocked();
+      if (!env.PHOTOS || !env.STAFF_LOGIN || schema?.minimum !== 1 || schema.n !== Number(env.SCHEMA_REQUIRED) || schema.maximum !== schema.n) return blocked(privateActor);
       return await enroll(request,env,url,derivePassword,db);
     }
-    return blocked();
+    return blocked(privateActor);
   } catch {
-    return blocked();
+    return unavailable('SETUP_REQUEST_FAILED','Setup could not finish. Open the site again to check before you retry.',privateActor);
   }
 }

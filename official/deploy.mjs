@@ -1,11 +1,16 @@
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {unstable_readConfig} from 'wrangler';
-import {activeDeployment,bindingIdentity,guardedUpdate} from './update-guard.mjs';
+import {experimental_readRawConfig,unstable_readConfig} from 'wrangler';
+import {activeDeployment,bindingIdentity,guardedUpdate,checkInstallConfig} from './update-guard.mjs';
 
 import {bootstrap,checkpoint,seedBindings,verifySeed,verifyStores} from './bootstrap.mjs';
 
 const configPath=process.argv[2]??'wrangler.jsonc';
+try {
+  const {rawConfig,redirected}=experimental_readRawConfig({config:configPath});
+  if(redirected)throw Error('Deploy stopped before contacting Cloudflare. Check which settings file the build uses.');
+  checkInstallConfig(rawConfig,configPath,fileURLToPath(new URL('../',import.meta.url)));
+} catch(error){console.error(error.message);process.exit(1);}
 const config=unstable_readConfig({config:configPath});
 const db=config.d1_databases[0],kv=config.kv_namespaces[0],actor=config.durable_objects.bindings[0];
 const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -69,6 +74,8 @@ async function main(){
   }else{
     const result=await guardedUpdate({config,readActive:async()=>activeDeployment(await history()),readVersion:async id=>(await readVersion(id)).resources.bindings,readLatest:async()=>(await api(root+'/settings')).bindings,
       stage:async()=>{
+        if((await query('SELECT 1 FROM official_restore LIMIT 1')).length)
+          throw Error('A backup or restore is in progress. Wait for it to finish before updating the site.');
         const rows=await query('SELECT origin FROM official_installation');
         if(rows.length>1||rows.some(r=>r.origin!==origin))throw Error('Stored installation origin differs from this Worker.');
         const output=cli(['versions','upload','--keep-vars=false','--message','Agency update pending binding verification']);

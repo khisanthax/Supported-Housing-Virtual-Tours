@@ -162,6 +162,19 @@ try {
   await expect(unrelated,unrelatedOrigin,'/api/guest/unlock',401,{method:'POST',body:invitation});
   await expect(unrelated,unrelatedOrigin,'/api/guest/catalog',401,{cookie:guestCookie});
   await expect(unrelated,unrelatedOrigin,'/api/guest/tours/'+apartment.id+'/images/'+tour.rooms[0].id,401,{cookie:guestCookie});
+  const disposable=await (await expect(first,origin,'/api/staff/shares',201,{method:'POST',cookie,
+    body:{apartments:[apartment.id],expires:Date.now()+300000,wordCount:3}})).json();
+  const replayPath='/api/staff/shares/'+disposable.id;
+  const viewer=await expect(first,origin,'/api/guest/unlock',200,{method:'POST',
+    body:{token:new URL(disposable.url).hash.slice(1),code:disposable.code}});
+  const viewerCookie=viewer.headers.get('set-cookie').split(';')[0];
+  await expect(first,origin,replayPath,401,{method:'DELETE',cookie:viewerCookie});
+  await expect(first,origin,replayPath,200,{method:'DELETE',cookie});
+  const revokedRow=()=>site.query('SELECT revision,revoked FROM shares WHERE id=?',[disposable.id]);
+  const once=await revokedRow();assert.ok(once[0].revoked);
+  await expect(first,origin,replayPath,200,{method:'DELETE',cookie});
+  assert.deepEqual(await revokedRow(),once);
+  await expect(first,origin,'/api/guest/catalog',401,{cookie:viewerCookie});
   await site.query("INSERT INTO uac_policy(key,value,changed_by,changed_at) VALUES('sharing.enabled',1,?,?)",[admin,Date.now()]);
   // Seed private location bytes as an older installation could have stored them.
   const legacyKey=Object.values(photos)[0], cleanSource=await site.readImage(legacyKey);
@@ -179,6 +192,10 @@ try {
   const backup=join(path,'installation.lt360backup');
   const options={path:backup,publicKey:pair.publicKey.export({format:'jwk'})};
   const getImage=site.readImage;
+  await site.query('CREATE TABLE lt360_bootstrap_synthetic(owner TEXT)');
+  await assert.rejects(backUp(site,options),/write barrier/);
+  assert.equal((await site.query('SELECT count(*) n FROM official_restore'))[0].n,0);
+  await site.query('DROP TABLE lt360_bootstrap_synthetic');
   const missing=Object.values(photos)[0];
   await assert.rejects(backUp({...site,readImage:key=>key===missing?Promise.reject(Object.assign(Error('unavailable'),{retryable:false})):getImage(key)},{...options,path:join(path,'incomplete.lt360backup')}),/required apartment photo/);
   let checkedPause=false;

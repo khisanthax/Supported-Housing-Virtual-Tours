@@ -54,6 +54,8 @@ export async function bootstrap({table, identity, seed, readSeed, query, keys, m
   await checkSeed();
   const names = await tables();
   if (!names.length) {
+    if((await query("SELECT 1 FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' LIMIT 1")).length)
+      throw stopped('The database already contains saved objects.');
     await query(`CREATE TABLE ${table} AS SELECT '${version}' AS version, '${identity}' AS installation, '${ticket}' AS owner, unixepoch()+1800 AS expires`);
   } else {
     if (!names.includes(table)) throw stopped('The database already contains data from another setup.');

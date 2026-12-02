@@ -1,6 +1,7 @@
 // Read committed Git objects only. Never run code from the destination checkout.
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
+import {isDeepStrictEqual} from 'node:util';
 import {pathToFileURL} from 'node:url';
 
 function git(directory, ...args) {
@@ -30,6 +31,12 @@ export function checkCopy(template, approvedCommit, destination, branch='main') 
     // Cloudflare can write installation-specific config and README during setup.
     else if(actual.get(name)!==object) {
       const customized=['wrangler.jsonc','README.md'].includes(name);
+      if(name==='package.json' && actual.get(name).startsWith('100644 blob ')){
+        const source=JSON.parse(git(template,'show',approvedCommit+':package.json'));
+        const copy=JSON.parse(git(destination,'show',head+':package.json'));
+        if(typeof copy.name==='string' && /^[a-z0-9][a-z0-9-]{0,62}$/.test(copy.name) &&
+           isDeepStrictEqual({...copy,name:source.name},source))continue;
+      }
       if(!customized || !actual.get(name).startsWith('100644 blob ')) issues.push('Changed: '+name);
     }
   }
