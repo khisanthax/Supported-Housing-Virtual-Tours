@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-12-02 - Approved public installer published; fresh acceptance started (PR #58)
+
+The owner approved exactly one public template release, one new private GitHub copy and one isolated Workers Free test installation. Step 1 PASS at 23:01:13 UTC: verified public main at 66e7e0c, bundle checksum and fast-forward ancestry, published a41cc232762019e024d79a106a56519c68228fe1, then read back that commit and tree 636a20a91a9f6e65496360ca9687492339788c6b from the public GitHub API. No source changes or manual deployment. Steps 2–6 are pending. Next: official Deploy button, original setup password and first Administrator sign-in at the new site.
+
 ## 2026-12-02 - Fresh button acceptance plan staged; publication held (PR #58)
 
 Final approval check on plan commit ed130ebcd1b6244bc96c70606e142b3767c04158: both [push checks](https://github.com/khisanthax/Supported-Housing-Virtual-Tours/actions/runs/46981287974) and both [PR checks](https://github.com/khisanthax/Supported-Housing-Virtual-Tours/actions/runs/46981303641) passed. Public main, private rehearsal source, candidate tree and bundle digest still match the release record. The served-asset check passed again and npm audit returned zero findings. The original-password hosted run is waiting for owner approval.
