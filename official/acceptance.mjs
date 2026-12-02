@@ -95,19 +95,21 @@ try {
   await mkdir(bundle);
   wrangler('deploy','--dry-run','--config','wrangler.jsonc','--outdir',bundle);
   const source=await readFile(join(bundle,'worker.js'),'utf8');
-  const first=runtime(source,{...vars,LT360_INSTALL_KEY:code});resources.push(first);
+  const first=runtime(source,{...vars,TEMPORARY_ADMIN_PASSWORD:code});resources.push(first);
   const second=runtime(source,{...vars,LT360_SETUP_CODE:otherCode});resources.push(second);
-  const disabled=runtime(source,vars);resources.push(disabled);
-  const expired=runtime(source,{...vars,LT360_INSTALL_KEY:code});resources.push(expired);
+  const staleRecovery=randomBytes(32).toString('base64url')+'.'+(Date.now()-60000);
+  const disabled=runtime(source,{...vars,LT360_SETUP_CODE:staleRecovery});resources.push(disabled);
+  const expired=runtime(source,{...vars,TEMPORARY_ADMIN_PASSWORD:code,LT360_SETUP_CODE:otherCode});resources.push(expired);
   const site=await toSite(first,origin), target=await toSite(second,restoredOrigin);
   await prepare(site.db);await prepare(target.db);
   await prepare(await disabled.getD1Database('DB'));await prepare(await expired.getD1Database('DB'));
   assert.equal((await expect(first,origin,'/',303)).headers.get('Location'),'/setup');
-  assert.match(await (await expect(first,origin,'/setup',200)).text(),/temporary key you saved in Cloudflare/);
+  assert.match(await (await expect(first,origin,'/setup',200)).text(),/temporary password you saved in Cloudflare/);
   await expect(first,origin,'/official/setup.js',200);
   await expect(first,origin,'/api/staff/accounts',503);
   await expect(first,origin,'/api/official/enroll',403,{method:'POST',body:{code:otherCode,username:'outsider',password}});
   await expect(disabled,origin,'/api/official/enroll',403,{method:'POST',body:{code,username:'outsider',password}});
+  await expect(disabled,origin,'/api/official/enroll',403,{method:'POST',body:{code:staleRecovery,username:'outsider',password}});
   await expect(first,origin,'/api/official/enroll',400,{method:'POST',source:'https://outside.example',body:{code,username:'outsider',password}});
   assert.equal((await site.query('SELECT count(*) n FROM staff_accounts'))[0].n,0);
   assert.equal((await site.query('SELECT count(*) n FROM official_installation'))[0].n,0);
@@ -117,6 +119,13 @@ try {
   await expiredDb.exec('UPDATE official_setup_window SET expires=0');
   await prepare(expiredDb);
   await expect(expired,origin,'/api/official/enroll',403,{method:'POST',body:{code,username:'outsider',password}});
+  const recoveryInput={method:'POST',body:{code:otherCode,username:'recovery-owner',password}};
+  // Model an owner who missed the success reply, reopened the address, and retried.
+  await expect(expired,origin,'/api/official/enroll',200,recoveryInput);
+  assert.equal((await expect(expired,origin,'/',303)).headers.get('Location'),'/staff');
+  await expect(expired,origin,'/api/official/enroll',409,recoveryInput);
+  assert.equal((await expiredDb.prepare('SELECT count(*) n FROM staff_accounts').first()).n,1);
+  await expect(expired,origin,'/api/staff/sign-in',200,{method:'POST',body:{username:'recovery-owner',password}});
   const raced=await Promise.all(['owner','other'].map(username=>send(first,origin,'/api/official/enroll',{method:'POST',body:{code,username,password}})));
   assert.deepEqual(raced.map(item=>item.status).sort(),[200,409]);
   const admin=(await site.query('SELECT username FROM staff_accounts'))[0].username;
@@ -162,6 +171,19 @@ try {
   await expect(unrelated,unrelatedOrigin,'/api/guest/unlock',401,{method:'POST',body:invitation});
   await expect(unrelated,unrelatedOrigin,'/api/guest/catalog',401,{cookie:guestCookie});
   await expect(unrelated,unrelatedOrigin,'/api/guest/tours/'+apartment.id+'/images/'+tour.rooms[0].id,401,{cookie:guestCookie});
+  const disposable=await (await expect(first,origin,'/api/staff/shares',201,{method:'POST',cookie,
+    body:{apartments:[apartment.id],expires:Date.now()+300000,wordCount:3}})).json();
+  const replayPath='/api/staff/shares/'+disposable.id;
+  const viewer=await expect(first,origin,'/api/guest/unlock',200,{method:'POST',
+    body:{token:new URL(disposable.url).hash.slice(1),code:disposable.code}});
+  const viewerCookie=viewer.headers.get('set-cookie').split(';')[0];
+  await expect(first,origin,replayPath,401,{method:'DELETE',cookie:viewerCookie});
+  await expect(first,origin,replayPath,200,{method:'DELETE',cookie});
+  const revokedRow=()=>site.query('SELECT revision,revoked FROM shares WHERE id=?',[disposable.id]);
+  const once=await revokedRow();assert.ok(once[0].revoked);
+  await expect(first,origin,replayPath,200,{method:'DELETE',cookie});
+  assert.deepEqual(await revokedRow(),once);
+  await expect(first,origin,'/api/guest/catalog',401,{cookie:viewerCookie});
   await site.query("INSERT INTO uac_policy(key,value,changed_by,changed_at) VALUES('sharing.enabled',1,?,?)",[admin,Date.now()]);
   // Seed private location bytes as an older installation could have stored them.
   const legacyKey=Object.values(photos)[0], cleanSource=await site.readImage(legacyKey);
@@ -178,7 +200,12 @@ try {
   const pair=generateKeyPairSync('rsa',{modulusLength:3072});
   const backup=join(path,'installation.lt360backup');
   const options={path:backup,publicKey:pair.publicKey.export({format:'jwk'})};
+  await assert.rejects(backUp(target,options),/initialized installation/);
   const getImage=site.readImage;
+  await site.query('CREATE TABLE lt360_bootstrap_synthetic(owner TEXT)');
+  await assert.rejects(backUp(site,options),/write barrier/);
+  assert.equal((await site.query('SELECT count(*) n FROM official_restore'))[0].n,0);
+  await site.query('DROP TABLE lt360_bootstrap_synthetic');
   const missing=Object.values(photos)[0];
   await assert.rejects(backUp({...site,readImage:key=>key===missing?Promise.reject(Object.assign(Error('unavailable'),{retryable:false})):getImage(key)},{...options,path:join(path,'incomplete.lt360backup')}),/required apartment photo/);
   let checkedPause=false;
@@ -320,11 +347,11 @@ try {
   await expect(first,origin,'/api/staff/drafts/'+apartment.id,200,{cookie:rolledBackCookie});
   if(process.argv.includes('--browser')){
     const {chromium}=await import('playwright');
-    const runner=runtime(source,{...vars,LT360_INSTALL_KEY:code});resources.push(runner);
+    const runner=runtime(source,{...vars,TEMPORARY_ADMIN_PASSWORD:code});resources.push(runner);
     await prepare(await runner.getD1Database('DB'));
     const browser=await chromium.launch();
+    const page=await browser.newPage({viewport:{width:390,height:844}});
     try{
-      const page=await browser.newPage({viewport:{width:390,height:844}});
       const failures=[];
       page.on('pageerror',error=>failures.push(error.message));
       await page.route('**/*',async route=>{
@@ -353,10 +380,13 @@ try {
       assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
       await page.getByRole('link',{name:'Sign in to LevelTwo360'}).click();
       await page.getByRole('button',{name:'Sign in',exact:true}).waitFor();
+      await page.waitForLoadState('networkidle');
       assert.deepEqual(failures,[]);
-      await page.unrouteAll({behavior:'wait'});
       console.log('Option A Chromium acceptance passed at a 390 px viewport.');
-    }finally{await browser.close();}
+    }finally{
+      try{await page.unrouteAll({behavior:'wait'});}
+      finally{await browser.close();}
+    }
   }
   console.log('Option A local acceptance passed: Wrangler migrations and retry, real Worker/D1/KV/SQLite Durable Objects, owner-only atomic enrollment, sign-in, private draft/photo upload, verified encrypted recovery, restore retry and isolation, revised Worker with retained data.');
 } finally {

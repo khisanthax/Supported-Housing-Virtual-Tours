@@ -760,8 +760,10 @@ async function route(request,env,privateStaffOnly,diag=null) {
     const edit=/^\/api\/staff\/shares\/([a-f0-9]{32})$/.exec(path);
     if (edit && ['PATCH','DELETE'].includes(method)) {
       const share=edit[1];
-      const existing=await one('SELECT revision FROM shares WHERE id=? AND expires>? AND revoked IS NULL',share,now);
-      if (!existing) fail(404,'Active share not found.');
+      // Current staff permission and apartment scope have already been checked.
+      const existing=await one('SELECT revision,expires,revoked FROM shares WHERE id=?',share);
+      if(method==='DELETE' && existing?.revoked!=null)return output({ok:true});
+      if (!existing || existing.revoked!=null || existing.expires<=now) fail(404,'Active share not found.');
       if (method==='DELETE') {
         await run('UPDATE shares SET revoked=?,revision=revision+1 WHERE id=? AND revoked IS NULL',now,share);
       } else {

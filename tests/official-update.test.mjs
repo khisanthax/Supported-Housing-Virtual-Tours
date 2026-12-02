@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeDeployment,bindingIdentity,guardedUpdate} from '../official/update-guard.mjs';
+import {fileURLToPath} from 'node:url';
+import {readFileSync} from 'node:fs';
+import {activeDeployment,bindingIdentity,guardedUpdate,checkInstallConfig} from '../official/update-guard.mjs';
+
+test('new installations check the raw deployment inputs before any remote write',()=>{
+  const file=fileURLToPath(new URL('../wrangler.jsonc',import.meta.url));
+  const root=fileURLToPath(new URL('../',import.meta.url));
+  const cfg=JSON.parse(readFileSync(file,'utf8'));
+  checkInstallConfig(cfg,file,root);
+  for(const mutate of [
+    c=>c.services=[{binding:'support',service:'other'}], c=>c.vars.SUPPORT_ENABLED='0',
+    c=>c.vars.TOUR_UAC='0', c=>c.vars.STAFF_AUTH_MODE='legacy',
+    c=>c.assets.run_worker_first=false, c=>c.d1_databases[0].migrations_dir='elsewhere',
+    c=>c.durable_objects.bindings[0].script_name='another-worker',
+    c=>c.compatibility_flags.push('global_fetch_strictly_public')
+  ]){
+    const copy=structuredClone(cfg);mutate(copy);
+    assert.throws(()=>checkInstallConfig(copy,file,root),/before contacting Cloudflare/);
+  }
+});
 
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 function fixture(){

@@ -1,6 +1,33 @@
+import {resolve,dirname} from 'node:path';
+import {isDeepStrictEqual} from 'node:util';
 const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const variables=['OFFICIAL_DEPLOY','STAFF_AUTH_MODE','STAFF_ACCOUNTS','TOUR_API_BACKEND','TOUR_UAC','DIAGNOSTICS_ENABLED','SCHEMA_REQUIRED'];
-const optionalSecrets=['LT360_INSTALL_KEY','LT360_SETUP_CODE'];
+const optionalSecrets=['TEMPORARY_ADMIN_PASSWORD','LT360_INSTALL_KEY','LT360_SETUP_CODE'];
+
+// Check the supplied file before Wrangler can stage a binding or apply migrations.
+export function checkInstallConfig(raw, file, root) {
+  const allowed = '$schema name account_id main compatibility_date compatibility_flags workers_dev preview_urls keep_vars observability assets d1_databases kv_namespaces durable_objects migrations version_metadata vars'.split(' ');
+  function keys(object, names) {
+    return object && Object.keys(object).every(key => names.includes(key));
+  }
+  function pathMatches(path, expected) {
+    return typeof path==='string' && resolve(dirname(resolve(file)),path)===resolve(root,expected);
+  }
+  const vars = raw.vars ?? {};
+  const [db] = raw.d1_databases ?? [], [kv] = raw.kv_namespaces ?? [];
+  const required = {OFFICIAL_DEPLOY:'1',STAFF_AUTH_MODE:'password',STAFF_ACCOUNTS:'1',
+    TOUR_API_BACKEND:'durable-object',TOUR_UAC:'1',SCHEMA_REQUIRED:'4'};
+  if (!keys(raw,allowed) || !keys(vars,variables) || !['0','1'].includes(vars.DIAGNOSTICS_ENABLED) ||
+      !isDeepStrictEqual(raw.compatibility_flags,['nodejs_compat']) ||
+      !Object.entries(required).every(([key,value])=>vars[key]===value) ||
+      !isDeepStrictEqual(raw.durable_objects,{bindings:[{name:'STAFF_LOGIN',class_name:'StaffLogin'}]}) ||
+      !isDeepStrictEqual(raw.version_metadata,{binding:'CF_VERSION_METADATA'}) ||
+      !keys(db,['binding','database_id','database_name','migrations_dir','preview_database_id']) ||
+      !keys(kv,['binding','id','preview_id']) || !pathMatches(db.migrations_dir,'official/migrations') ||
+      !pathMatches(raw.main,'cloudflare/worker.mjs') || !pathMatches(raw.assets?.directory,'cloudflare/generated') ||
+      !isDeepStrictEqual({...raw.assets,directory:''},{directory:'',binding:'ASSETS',run_worker_first:true,html_handling:'none'}))
+    throw Error('Deploy stopped before contacting Cloudflare. The site settings differ from the reviewed installer. Give the build number to your site owner.');
+}
 
 export function activeDeployment(history){
   const rows=history?.deployments;
@@ -28,7 +55,7 @@ export function bindingIdentity(bindings,config){
     if(type==='plain_text'){identity=b.text;if(typeof identity!=='string'||identity!==config.vars[b.name])throw Error('Unexpected setting for '+b.name);}
     result.set(b.name,identity);
   }
-  if([...expected.keys()].some(k=>!result.has(k)))throw Error('Incomplete installation binding inventory.');
+  if([...expected.keys()].some(k=>!result.has(k)))throw Error('This Worker is missing required LevelTwo360 settings. Setup stopped to protect existing tours. Give your site owner the build number.');
   return JSON.stringify([...result].sort(([a],[b])=>a.localeCompare(b)));
 }
 
