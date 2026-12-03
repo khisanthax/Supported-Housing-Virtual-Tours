@@ -4,6 +4,8 @@
 
 `npm test` passed 125/125. `npm run test:official -- --browser` passed the expanded local Wrangler, Miniflare and 390 px Chromium run. The browser created the first Administrator, signed in separately, confirmed the Gallery and its cleanup counts, and recovered a save after real cleanup of its staged photo. The next save used a new key, recorded a single draft and retained the expected JPEG bytes. A blocked offline module no longer prevented cloud sign-out. The protected dashboard then returned 401. The official harness also verified backup failures after a committed claim/unlock, the unchanged marker of a competing job, and provider preflight failures with zero storage calls.
 
+Pushed `ca9ce78f081c3d322f96871fa7c51fa0059cd419` to `codex/leveltwo360-independent-audit`. Both GitHub Actions jobs passed on that code commit. They covered the Node regression suite, official Wrangler and Chromium acceptance, Local Only browser flows and the local migration round trip. Read back the public template ref at `a41cc23`. [Audit CI](https://github.com/khisanthax/Supported-Housing-Virtual-Tours/actions/runs/47116361379)
+
 The audit report lists the confirmed defects, simulation limits, coverage gaps and owner decisions. Imported the signed-in Gallery receipt in `official/INSTALL-COVERAGE.md` directly from PR #58 head `e6035bc`; it belongs to the published `a41cc23` tree. Audit fixes are for the development branch. Next owner action is to review and explicitly approve an exact patched candidate and a synthetic hosted verification target before using real apartments.
 
 ## 2026-12-03 - Independent review confirmed a photo-integrity blocker and reconciled the hosted gate
