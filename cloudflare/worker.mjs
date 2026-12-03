@@ -28,6 +28,7 @@ const id = () => randomBytes(16).toString('hex');
 const secret = () => randomBytes(32).toString('base64url');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };
+const retiredPhoto = () => fail(410,'An unused photo was cleared. Try saving again to upload it.');
 const codePattern = /^[A-Za-z0-9_-]{21}[AQgw]$/;
 const keyPattern = /^[a-f0-9]{64}$/;
 export const guestCodeVerifier = (key, share, salt, code) =>
@@ -554,14 +555,26 @@ async function route(request,env,privateStaffOnly,diag=null) {
       } catch (error) { fail(400,error.message); }
       const photo=operation ? createHmac('sha256',env.GUEST_CODE_KEY).update(JSON.stringify([actor,operation])).update(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).digest('hex').slice(0,32) : id();
       const priorPhoto=operation && await one('SELECT ready FROM photos WHERE id=?',photo);
-      if(priorPhoto?.ready)return output({id:photo,bytes:bytes.byteLength},201);
+      if(priorPhoto?.ready===1)return output({id:photo,bytes:bytes.byteLength},201);
+      if(priorPhoto?.ready===-1)fail(503,'This photo is still being cleared. Ask an Administrator to finish cleanup, then try again.');
       if(!priorPhoto){
-      try { await db.batch([
-        stmt(`INSERT INTO photos(id,bytes) SELECT ?,? WHERE
-          (SELECT COUNT(*) FROM photo_age WHERE created>=?)<800`,photo,bytes.byteLength,now-now%86400000),
-        stmt('INSERT INTO photo_age SELECT ?,? WHERE EXISTS(SELECT 1 FROM photos WHERE id=?)',photo,now,photo)
-      ]).then(([reservation])=>{ if (!reservation.meta.changes) fail(429,'Daily pilot upload limit reached. Retry after midnight UTC.'); }); }
-      catch(error) { if(operation && error.message.includes('UNIQUE'))fail(503,'Upload in progress. Retry shortly.'); if (error.message.includes('photo budget exceeded')) fail(507,'Private photo storage limit reached.'); throw error; }
+        let reservation;
+        try {
+          [reservation]=await db.batch([
+            stmt(`INSERT INTO photos(id,bytes) SELECT ?,? WHERE
+              NOT EXISTS(SELECT 1 FROM photo_age WHERE id=? AND created=-1)
+              AND (SELECT COUNT(*) FROM photo_age WHERE created>=?)<800`,photo,bytes.byteLength,photo,now-now%86400000),
+            stmt('INSERT INTO photo_age SELECT ?,? WHERE changes()=1',photo,now)
+          ]);
+        } catch(error) {
+          if(operation && error.message.includes('UNIQUE'))fail(503,'Upload in progress. Retry shortly.');
+          if(error.message.includes('photo budget exceeded'))fail(507,'Private photo storage limit reached.');
+          throw error;
+        }
+        if(!reservation.meta.changes){
+          if(await one('SELECT 1 FROM photo_age WHERE id=? AND created=-1',photo))retiredPhoto();
+          fail(429,'Daily pilot upload limit reached. Retry after midnight UTC.');
+        }
       }
       // Reservations count even if a write fails ambiguously, so parallel uploads cannot exceed the budget.
       if(diag)await diag.time('storage',async()=>env.PHOTOS.put(photo,bytes));else await env.PHOTOS.put(photo,bytes);
@@ -624,7 +637,11 @@ async function route(request,env,privateStaffOnly,diag=null) {
           ON CONFLICT(key) DO UPDATE SET value=json_set(uac_policy.value,'$.scope',json_insert(COALESCE(json_extract(uac_policy.value,'$.scope'),json('{"mode":"selected","apartments":[]}')),'$.apartments[#]',?)),revision=revision+1,changed_by=excluded.changed_by,changed_at=excluded.changed_at
           WHERE COALESCE(json_extract(uac_policy.value,'$.scope.mode'),'selected')='selected'`, 'user:'+account.username,apartment,account.username,now,apartment));
         const saved=writes.length===1?await statement.run():(await db.batch(writes))[0];
-        if (!saved.meta.changes) {const previous=await replayDraft();if(previous)return previous;fail(409,'Apartment or uploads changed. Review your edits before reloading.');}
+        if (!saved.meta.changes) {
+          const previous=await replayDraft();if(previous)return previous;
+          if(ids.length && await one(`SELECT 1 FROM photo_age WHERE created=-1 AND id IN (${ids.map(()=>'?').join(',')}) LIMIT 1`,...ids))retiredPhoto();
+          fail(409,'Apartment or uploads changed. Review your edits before reloading.');
+        }
       } catch(error) { if (error.message.includes('UNIQUE')) {const previous=await replayDraft();if(previous)return previous;fail(409,'This apartment changed. Review your edits before reloading.');} throw error; }
 
       return output({id:apartment,version:seq,available,...(uploadedCount?{uploadedCount}: {})},201);
@@ -698,7 +715,9 @@ async function route(request,env,privateStaffOnly,diag=null) {
         await env.PHOTOS.delete(photo.id);
         const result=await db.batch([
           stmt('DELETE FROM photos WHERE id=? AND ready=-1',photo.id),
-          stmt('DELETE FROM photo_age WHERE id=? AND NOT EXISTS(SELECT 1 FROM photos WHERE id=?)',photo.id,photo.id)
+          // Retire the key even after its bytes are gone. Another cleanup may
+          // still be waiting on KV with the same key, so uploads cannot reuse it.
+          stmt('UPDATE photo_age SET created=-1 WHERE id=? AND changes()=1',photo.id)
         ]);
         deleted+=result[0].meta.changes;
       }

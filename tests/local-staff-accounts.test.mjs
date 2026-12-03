@@ -511,3 +511,50 @@ test('authorized Gallery cleanup retains live and archived photos, tombstones an
  assert.equal((await request('/api/staff/cleanup',{method:'POST',cookie:freshCookie})).status,200);
  assert.deepEqual(removed,['old','orphan','fresh']);
 });
+
+test('overlapping cleanup cannot remove bytes from a newly saved draft after upload retry',async t=>{
+  const {database,env,request,signIn}=await fixture(t,{uac:true});
+  database.prepare('INSERT INTO staff_accounts(username,password_verifier,role) VALUES(?,?,?)')
+    .run('admin',hashStaffPassword(adminPassword),'administrator');
+  const cookie=session(await signIn('admin',adminPassword));
+  const jpeg=await readFile(new URL('../cloudflare/sample-images/living.jpg',import.meta.url));
+  const tour=JSON.parse(await readFile(new URL('../cloudflare/sample.json',import.meta.url),'utf8'));
+  const images=new Map(), started=Promise.withResolvers(), resume=Promise.withResolvers();
+  let deletes=0;
+  env.PHOTOS={
+    async put(key,bytes){images.set(key,Buffer.from(bytes));},
+    async delete(key){
+      if(++deletes===1){started.resolve();await resume.promise;}
+      images.delete(key);
+    }
+  };
+  const upload=key=>worker.fetch(new Request(origin+'/api/staff/photos',{
+    method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'image/jpeg','Idempotency-Key':key},body:jpeg
+  }),env);
+  const cleanup=()=>request('/api/staff/cleanup',{method:'POST',cookie,body:{}});
+  const retryKey='1'.repeat(32);
+  const original=await upload(retryKey);
+  assert.equal(original.status,201);
+  const originalId=(await original.json()).id;
+  const originalBytes=images.get(originalId);
+  database.prepare('UPDATE photo_age SET created=? WHERE id=?').run(Date.now()-25*3600000,originalId);
+  const delayedCleanup=cleanup();
+  let replay,savedId;
+  try {
+    await Promise.race([started.promise,delayedCleanup.then(()=>assert.fail('Cleanup did not start a KV delete'))]);
+    assert.equal((await cleanup()).status,200);
+    replay=await upload(retryKey);
+    const next=replay.ok?replay:await upload('2'.repeat(32));
+    assert.equal(next.status,201);
+    savedId=(await next.json()).id;
+    const photos=Object.fromEntries(tour.rooms.map(room=>[room.id,savedId]));
+    assert.equal((await request('/api/staff/apartments',{method:'POST',cookie,body:{tour,photos}})).status,201);
+  } finally {
+    resume.resolve();
+    assert.equal((await delayedCleanup).status,200);
+  }
+  assert.ok(images.get(savedId)?.equals(originalBytes),'A delayed cleanup must preserve all saved JPEG bytes');
+  assert.equal(replay.status,410,'A retired upload identifier cannot create fresh bytes at its old KV key');
+  assert.notEqual(savedId,originalId);
+  assert.equal(database.prepare('SELECT ready FROM photos WHERE id=?').get(savedId).ready,1);
+});

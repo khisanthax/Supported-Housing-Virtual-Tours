@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {generateKeyPairSync,randomBytes} from 'node:crypto';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {openInstallation,backUp,restore} from './maintenance.mjs';
+import {cleanJpeg} from '../dist/photo-privacy.js';
 
 const root=resolve(process.env.LT360_ACCEPTANCE_ROOT ?? resolve(import.meta.dirname,'..'));
 const path=await mkdtemp(join(tmpdir(),'lt360-official-'));
@@ -47,8 +48,8 @@ const prepare=async db=>{
     await db.exec(sql);
   }
 };
-const send=async(mf,host,url,{method='GET',body,contentType='application/json',cookie='',source=host}={})=>
-  mf.dispatchFetch(host+url,{method,redirect:'manual',headers:{Origin:source,'Content-Type':contentType,Cookie:cookie},
+const send=async(mf,host,url,{method='GET',body,contentType='application/json',cookie='',source=host,headers={}}={})=>
+  mf.dispatchFetch(host+url,{method,redirect:'manual',headers:{Origin:source,'Content-Type':contentType,Cookie:cookie,...headers},
     ...(body===undefined?{}:{body:contentType==='application/json'?JSON.stringify(body):body})});
 const expect=async(mf,host,url,status,options)=>{
   const reply=await send(mf,host,url,options);
@@ -140,6 +141,27 @@ try {
   };
   const cookie=await login(first,origin);
   const tour=JSON.parse(await readFile(join(root,'cloudflare','sample.json'),'utf8'));
+  const retryImage=await readFile(join(root,'cloudflare','sample-images',tour.rooms[0].id+'.jpg'));
+  const uploadRetry={method:'POST',cookie,contentType:'image/jpeg',body:retryImage,
+    headers:{'Idempotency-Key':randomBytes(16).toString('hex')}};
+  const originalUpload=await (await expect(first,origin,'/api/staff/photos',201,uploadRetry)).json();
+  await site.query('UPDATE photos SET ready=-1 WHERE id=?',[originalUpload.id]); // Cleanup reserved it before interruption.
+  await expect(first,origin,'/api/staff/photos',503,uploadRetry);
+  assert.equal((await site.query('SELECT ready FROM photos WHERE id=?',[originalUpload.id]))[0].ready,-1);
+  await expect(first,origin,'/api/staff/cleanup',200,{method:'POST',cookie,body:{}});
+  assert.equal((await site.query('SELECT id FROM photos WHERE id=?',[originalUpload.id])).length,0);
+  await assert.rejects(site.readImage(originalUpload.id),/Missing image/);
+  await expect(first,origin,'/api/staff/photos',410,uploadRetry);
+  const retiredRefs=Object.fromEntries(tour.rooms.map(room=>[room.id,originalUpload.id]));
+  await expect(first,origin,'/api/staff/apartments',410,{method:'POST',cookie,body:{tour,photos:retiredRefs}});
+  const retriedUpload=await (await expect(first,origin,'/api/staff/photos',201,{
+    ...uploadRetry,headers:{'Idempotency-Key':randomBytes(16).toString('hex')}
+  })).json();
+  assert.notEqual(retriedUpload.id,originalUpload.id);
+  assert.equal((await site.query('SELECT ready FROM photos WHERE id=?',[retriedUpload.id]))[0].ready,1);
+  assert.deepEqual(await site.readImage(retriedUpload.id),Buffer.from(cleanJpeg(retryImage)));
+  await site.query('UPDATE photo_age SET created=0 WHERE id=?',[retriedUpload.id]);
+  await expect(first,origin,'/api/staff/cleanup',200,{method:'POST',cookie,body:{}});
   const photos={};
   for (const room of tour.rooms) {
     const image=await readFile(join(root,'cloudflare','sample-images',room.id+'.jpg'));
@@ -201,6 +223,17 @@ try {
   const backup=join(path,'installation.lt360backup');
   const options={path:backup,publicKey:pair.publicKey.export({format:'jwk'})};
   await assert.rejects(backUp(target,options),/initialized installation/);
+  await site.query("INSERT INTO official_restore(id,source_digest) VALUES(1,'backup:another-synthetic-job')");
+  await assert.rejects(backUp(site,options),/already in maintenance/);
+  assert.equal((await site.query('SELECT source_digest FROM official_restore'))[0].source_digest,'backup:another-synthetic-job');
+  await site.query("DELETE FROM official_restore WHERE source_digest='backup:another-synthetic-job'");
+  await assert.rejects(backUp({...site,query:async(sql,params)=>{
+    const result=await site.query(sql,params);
+    if(sql.startsWith('INSERT INTO official_restore('))throw Object.assign(Error('Lost backup claim response'),{status:503});
+    return result;
+  }},{...options,path:join(path,'lost-backup-claim.lt360backup')}),/Lost backup claim response/);
+  assert.equal((await site.query('SELECT count(*) n FROM official_restore'))[0].n,0);
+  await expect(first,origin,'/api/staff/drafts/'+apartment.id,200,{cookie});
   const getImage=site.readImage;
   await site.query('CREATE TABLE lt360_bootstrap_synthetic(owner TEXT)');
   await assert.rejects(backUp(site,options),/write barrier/);
@@ -209,7 +242,11 @@ try {
   const missing=Object.values(photos)[0];
   await assert.rejects(backUp({...site,readImage:key=>key===missing?Promise.reject(Object.assign(Error('unavailable'),{retryable:false})):getImage(key)},{...options,path:join(path,'incomplete.lt360backup')}),/required apartment photo/);
   let checkedPause=false;
-  const receipt=await backUp({...site,readImage:async key=>{
+  const receipt=await backUp({...site,query:async(sql,params)=>{
+    const result=await site.query(sql,params);
+    if(sql.startsWith('DELETE FROM official_restore '))throw new DOMException('Lost backup unlock response','TimeoutError');
+    return result;
+  },readImage:async key=>{
     if(!checkedPause){
       checkedPause=true;
       await expect(first,origin,'/api/staff/apartments',503,{method:'POST',cookie,body:{tour,photos}});
@@ -219,6 +256,7 @@ try {
   }},options);
   assert.ok(receipt.restoreVerified && checkedPause);
   assert.equal(receipt.images,Object.keys(photos).length);
+  assert.equal((await site.query('SELECT count(*) n FROM official_restore'))[0].n,0);
   const recovery={path:backup,privateKey:pair.privateKey.export({format:'jwk'}),expectedDigest:receipt.sha256};
   // Restore on the matching schema. A failed write leaves the new URL closed;
   // the same backup can resume without deleting successfully transferred data.
@@ -271,12 +309,16 @@ try {
   const rollback=deployed(older,'2026-11-02T00:00:00Z','32');
   let deployments=[upgrade,rollback], databaseOverride, namespaceOverride, extraBindings=[], wrongVersion=false;
   let storageCalls=0;
-  const open=()=>openInstallation({account,worker:'synthetic-agency',token:'fixture-only',fetcher:async(url,request)=>{
+  const open=(failure)=>openInstallation({account,worker:'synthetic-agency',token:'fixture-only',fetcher:async(url,request)=>{
     assert.match(url,new RegExp('^https://api.cloudflare.com/client/v4/accounts/'+account+'/'));
     assert.equal(request.headers.Authorization,'Bearer fixture-only');
     const respond=result=>Response.json({success:true,result});
     if(url.endsWith('/subdomain'))return respond({subdomain:'test-account'});
-    if(url.endsWith('/deployments'))return respond({deployments});
+    if(url.endsWith('/deployments')){
+      if(failure instanceof Error)throw failure;
+      if(failure)return Response.json({success:false,errors:[{code:10000,message:'Synthetic provider failure'}],messages:[],result:null},{status:failure});
+      return respond({deployments});
+    }
     if(url.includes('/versions/')){
       const version=url.split('/').at(-1);
       assert.ok([older,newer].includes(version));
@@ -303,6 +345,9 @@ try {
   assert.equal((await adapter.query('SELECT origin FROM official_installation'))[0].origin,origin);
   assert.deepEqual(await adapter.readImage(missing),await site.readImage(missing));
   const baselineCalls=storageCalls;
+  for(const status of [401,403,404,409,429,500,503])
+    await assert.rejects(open(status),error=>error.status===status&&[404,429,500,503].includes(status)===error.retryable);
+  await assert.rejects(open(new DOMException('Provider timed out','TimeoutError')),{name:'TimeoutError'});
   deployments=[upgrade,{...rollback,versions:[{version_id:older,percentage:75},{version_id:newer,percentage:25}]}];
   await assert.rejects(open(),/Route all traffic to one reviewed Worker version/);
   deployments=[upgrade,{...rollback,created_on:upgrade.created_on}];
@@ -380,7 +425,52 @@ try {
       assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
       await page.getByRole('link',{name:'Sign in to LevelTwo360'}).click();
       await page.getByRole('button',{name:'Sign in',exact:true}).waitFor();
-      await page.waitForLoadState('networkidle');
+      await page.getByLabel('Username').fill('browser-owner');
+      await page.getByLabel('Password',{exact:true}).fill(password);
+      await page.getByRole('button',{name:'Sign in',exact:true}).click();
+      await page.getByRole('heading',{name:'Apartment Gallery'}).waitFor();
+      await page.getByText('Backups and storage',{exact:true}).click();
+      page.once('dialog',dialog=>dialog.accept());
+      await page.getByRole('button',{name:'Clean up unused storage'}).click();
+      await page.getByText('Removed 0 old versions and 0 photos in this pass.',{exact:false}).waitFor();
+      const uploadAttempts=new Set();
+      await page.route('**/api/staff/photos',route=>{
+        uploadAttempts.add(route.request().headers()['idempotency-key']);
+        return route.fallback();
+      });
+      const browserSite=await toSite(runner,origin);
+      await page.route('**/api/staff/apartments',async route=>{
+        const intercepted=route.request();
+        const {photos}=intercepted.postDataJSON();
+        for(const key of new Set(Object.values(photos)))
+          await browserSite.query('UPDATE photo_age SET created=0 WHERE id=?',[key]);
+        await expect(runner,origin,'/api/staff/cleanup',200,{
+          method:'POST',cookie:(await intercepted.allHeaders()).cookie,body:{}
+        });
+        return route.fallback();
+      },{times:1});
+      const saved=await page.evaluate(async ({tour,jpeg})=>{
+        const {saveDraft}=await import('/staff/editor/tour-store.js');
+        const photo=new Blob([Uint8Array.from(atob(jpeg),character=>character.charCodeAt(0))],{type:'image/jpeg'});
+        const draft={tour,images:new Map(tour.rooms.map(room=>[room.id,photo]))};
+        const first=await saveDraft(draft).then(()=>null,error=>error.status);
+        return {first,revision:await saveDraft(draft)};
+      },{tour,jpeg:retryImage.toString('base64')});
+      assert.deepEqual(saved,{first:410,revision:1});
+      assert.equal(uploadAttempts.size,2,'Retry must re-upload the cleared photo with a new key.');
+      assert.ok(!uploadAttempts.has(undefined));
+      const [savedDraft]=await browserSite.query('SELECT photos FROM versions');
+      const savedKeys=new Set(Object.values(JSON.parse(savedDraft.photos)));
+      assert.equal(savedKeys.size,1);
+      assert.deepEqual(await browserSite.readImage([...savedKeys][0]),Buffer.from(cleanJpeg(retryImage)));
+      const signOut=page.getByRole('button',{name:'Sign Out',exact:true});
+      await signOut.waitFor();
+      await page.route('**/offline/offline-store.js',route=>route.abort());
+      await signOut.click();
+      await page.getByRole('heading',{name:'Staff sign-in'}).waitFor({timeout:8000});
+      assert.equal(await page.evaluate(async()=> (await fetch('/api/staff/dashboard')).status),401);
+      assert.match(await page.locator('#message').textContent(),/saved tours could not be removed/i);
+      await page.getByLabel('Username').waitFor();
       assert.deepEqual(failures,[]);
       console.log('Option A Chromium acceptance passed at a 390 px viewport.');
     }finally{

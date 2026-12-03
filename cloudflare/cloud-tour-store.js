@@ -54,7 +54,13 @@ async function performSaveDraft({ tour, images }, revision, progress = () => {},
     if (photo?.blob !== blob) {
       progress('Uploading ' + tour.rooms.find(item => item.id === room).name + ' (' + (uploaded.size + 1) + ' of ' + images.size + ')…');
       if (!uploadKeys.has(blob)) uploadKeys.set(blob, newKey());
-      const result = await request('photos'+(options.purpose==='uploads'?'?purpose=uploads&apartment='+apartment:apartment?'?apartment='+encodeURIComponent(apartment):''), { method: 'POST', headers: { 'Content-Type': 'image/jpeg','Idempotency-Key':uploadKeys.get(blob),...options.trace?.headers() }, body: new Blob([cleanJpeg(new Uint8Array(await blob.arrayBuffer()))],{type:"image/jpeg"}) });
+      let result;
+      try {
+        result = await request('photos'+(options.purpose==='uploads'?'?purpose=uploads&apartment='+apartment:apartment?'?apartment='+encodeURIComponent(apartment):''), { method: 'POST', headers: { 'Content-Type': 'image/jpeg','Idempotency-Key':uploadKeys.get(blob),...options.trace?.headers() }, body: new Blob([cleanJpeg(new Uint8Array(await blob.arrayBuffer()))],{type:"image/jpeg"}) });
+      } catch (error) {
+        if(error.status===410)uploadKeys.delete(blob);
+        throw error;
+      }
       photo = { blob, id: result.id };
       savedPhotos.set(room, photo);
     }
@@ -66,9 +72,20 @@ async function performSaveDraft({ tour, images }, revision, progress = () => {},
       replacement: apartment, expectedVersion: revision, draft: true,...(options.purpose==='uploads'?{purpose:'uploads'}:{})
     });
   if (body !== pendingPayload) {pendingPayload = body; pendingKey = newKey();}
-  const response = await request('apartments', {method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':pendingKey,...options.trace?.headers()},body});
+  let result;
+  try {
+    result = await request('apartments', {method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':pendingKey,...options.trace?.headers()},body});
+  } catch (error) {
+    if(error.status===410) {
+      for(const [room,blob] of images) {
+        if(uploadKeys.has(blob))savedPhotos.delete(room);
+      }
+      for(const blob of images.values())uploadKeys.delete(blob);
+    }
+    throw error;
+  }
   pendingPayload = pendingKey = undefined;
-  const result = response;
+  for(const blob of images.values())uploadKeys.delete(blob);
   apartment = result.id;
   savedPhotos = uploaded;
   history.replaceState(null, '', '?apartment=' + apartment + (new URLSearchParams(location.search).has('legacy') ? '&legacy=1' : ''));

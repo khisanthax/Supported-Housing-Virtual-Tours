@@ -65,9 +65,11 @@ npm run agency:maintenance -- restore TARGET_ACCOUNT_ID TARGET_WORKER_NAME BACKU
 The agency owns when its production branch changes. The official Git integration can build and deploy a production-branch push. Restrict writes/merges or disable automatic builds if the agency cannot enforce an approved promotion. Disable preview builds or give them isolated resources before testing with branches. This template disables public version preview URLs.
 
 1. Review the proposed revision, dependency changes and additive migrations. Verify provenance through the approved release channel and rotate credentials if a known incident requires it.
-2. Make a verified infrastructure backup. Preserve the tested previous Worker deployment and its source revision. Use a separate synthetic installation for testing the upgrade.
+2. Make a verified infrastructure backup. Test that the recovery contact can open it using the saved private key. Keep the tested previous source revision and check that Cloudflare still lists its Worker version. Use a separate test site to rehearse the upgrade.
 3. Approve and promote the exact reviewed commit in the agency repository. Keep the Worker, D1 and KV bindings. Workers Builds applies only pending migrations. Re-running against the same bindings preserves accounts, drafts, images and configuration.
 4. Confirm the installed version in staff diagnostics, sign in, and verify access and playback with a synthetic or approved sample. If code needs recovery, select the retained compatible version in the Worker’s **Deployments** tab. Cloudflare can leave an active Durable Object on its prior code for up to five minutes by default. Wait for staff diagnostics to show the intended version before declaring an update or rollback complete. D1 changes survive a code rollback. For data loss, restore the pre-change backup into fresh resources and switch over only after verification. [Cloudflare Durable Object code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)
+
+Have one site owner run changes at a time. Wait for each backup, restore, or build to finish before you start the next one. Check that the Worker still shows the expected version after the build.
 
 ## Acceptance evidence and limits
 

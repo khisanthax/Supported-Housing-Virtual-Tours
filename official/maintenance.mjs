@@ -122,15 +122,24 @@ const getLock = async query => (await query('SELECT source_digest,owner FROM off
 const releaseLock = (query,lock) => query('DELETE FROM official_restore WHERE id=1 AND source_digest=? RETURNING id',[lock]);
 const validImageName = value => typeof value==='string' && id.test(value);
 
+async function releaseBackupLock(query,lock){
+  try { await releaseLock(query,lock); }
+  catch (error) {
+    const current=await getLock(query).catch(()=>{throw error;});
+    if(current?.source_digest===lock)await releaseLock(query,lock);
+  }
+}
+
 export async function backUp(site,{path,publicKey}){
   const {query}=site;
   const state=await getState(query);
   if (!state || state.origin!==site.origin) throw new MaintenanceError('The selected Worker does not match an initialized installation.');
   await site.assertCurrent?.();
   const lock='backup:'+randomBytes(16).toString('hex');
-  const claimed=await query('INSERT INTO official_restore(id,source_digest) VALUES(1,?) ON CONFLICT DO NOTHING RETURNING id',[lock]);
-  if (!claimed.length) throw new MaintenanceError('The agency installation is already in maintenance.');
+  let claimed;
   try {
+    claimed=await query('INSERT INTO official_restore(id,source_digest) VALUES(1,?) ON CONFLICT DO NOTHING RETURNING id',[lock]);
+    if (!claimed.length) throw new MaintenanceError('The agency installation is already in maintenance.');
     const schema=await snapshotSchema(query);
     for (const table of schema.filter(item=>item.type==='table'&&!['official_installation','official_restore','official_setup_window','app_migrations'].includes(item.name))) {
       if (!['insert','update','delete'].every(operation=>schema.some(item=>item.type==='trigger'&&item.name==='official_backup_'+table.name+'_'+operation)))
@@ -147,7 +156,8 @@ export async function backUp(site,{path,publicKey}){
     await site.assertCurrent?.();
     return receipt;
   } finally {
-    await releaseLock(query,lock);
+    // The claim may have committed even if the provider never sent its reply.
+    if (!claimed || claimed.length) await releaseBackupLock(query,lock);
   }
 }
 

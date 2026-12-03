@@ -17,8 +17,25 @@ const tools=el('div',null,'actions');for(const [text,url]of [['View','/staff/edi
 const more=el('details');more.append(el('summary','Manage apartment'));const controls=el('div',null,'actions');controls.append(action('Export .shtour',()=>exportApartment(a.id,a.title)));for(const [kind,label]of a.archived?[['restore','Restore as draft']]:[['publish','Publish latest draft'],['unpublish','Unpublish'],['archive','Archive'],['remove','Remove']]){if(kind==='unpublish'&&!a.published)continue;controls.append(action(label,async()=>{if(['remove','publish'].includes(kind)&&!confirm(kind==='remove'?'Remove this apartment from the catalog? Export a backup first.':'I checked every room, mirror, and label for names, people, mail, and addresses. Publish this version?'))return;await api('apartments/'+a.id,'PATCH',{action:kind,expectedVersion:a.version,privacyReviewed:kind==='publish'});await refresh();$('message').textContent=kind==='publish'?'Publication requested. New images may need about a minute.':'Apartment updated.';},kind==='remove'?'danger':'secondary'));}more.append(controls);const f=family(a);if(f){const count=data.apartments.filter(r=>family(r)===f).length;if(count>1)card.append(el('p',count+' saved demo records · Show all to access earlier copies.'));}card.append(tools,more);$('catalog').append(card);}
 $('message').textContent=data.apartments.length?'Showing '+shown.length+' of '+data.apartments.length+' saved records · Draft edits stay private until published.':'No apartments yet. Choose NEW APARTMENT.';applyAccess(access);updateUploadSelection();}
 $('import').onsubmit=e=>{e.preventDefault();operate(async()=>{const f=e.target.elements.package.files[0],replacement=$('replace-apartment').value;if(!f)return;await importPackage(f,replacement,data.apartments.find(a=>a.id===replacement)?.version);e.target.reset();await refresh();$('message').textContent='Backup imported as a private draft.';});};
-$('cleanup').onclick=()=>operate(async()=>{if(!confirm('Clean up old revisions and unused JPEGs? Retain your backups.'))return;await api('cleanup','POST',{});$('message').textContent='Unused storage cleanup finished.';});
-$('sign-out').onclick=()=>operate(async()=>{const {storage}=await import('/offline/offline-store.js');await storage('clear');const channel=new BroadcastChannel('housing-staff-offline');channel.postMessage('sign-out');channel.close();await api('sign-out','POST',{});location.replace('/staff');});
+$('cleanup').onclick=()=>operate(async()=>{
+  if(!confirm('Clear old versions and unused photos? Keep your backups.'))return;
+  const {versions,photos}=await api('cleanup','POST',{});
+  $('message').textContent=`Removed ${versions} old versions and ${photos} photos in this pass. Run cleanup again to check for more.`;
+});
+$('sign-out').onclick=()=>operate(async()=>{
+  await api('sign-out','POST',{});
+  try {
+    const channel=new BroadcastChannel('housing-staff-offline');
+    channel.postMessage('sign-out');
+    channel.close();
+    const {storage}=await import('/offline/offline-store.js');
+    await storage('clear');
+  } catch {
+    location.replace('/staff?offline-cleanup=failed');
+    return;
+  }
+  location.replace('/staff');
+});
 $('all-demos').onchange=()=>refresh().catch(e=>$('message').textContent=e.message);
 refresh().then(()=>{for(const control of document.querySelectorAll('button:disabled,#all-demos')){if(control.id==='sign-out'||control.id==='cleanup'||control.id==='all-demos'||control.closest('#import'))control.disabled=false;}}).catch(e=>$('message').textContent=e.message);
 

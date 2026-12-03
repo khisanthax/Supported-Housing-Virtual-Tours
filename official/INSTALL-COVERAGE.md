@@ -9,9 +9,9 @@ The release gate is one uninterrupted chain of evidence from the official button
 | 3 | Organization repositories | Copy checker works from committed Git trees regardless of owner | The source template is organization-owned. Creating the **destination** under a restricted organization or SSO policy remains untested. |
 | 4 | Empty destination | An empty branch fails the copy check | A real clone failed before install. A later new private destination contained the template. The old copy cannot be fixed by changing Worker code. |
 | 5 | Partial or interrupted copy | Missing, changed and extra files fail. A provider-only package name change passes. The checker is an operator tool and cannot run in advance of Cloudflare’s clone. | The real button copied the application and changed the package name and configuration. No live copy interruption was forced. |
-| 6 | Cloudflare creates a placeholder | Tests check the dashboard fingerprint, bindings and history. Changed stubs stop before migration. | Initial rejection, followed by verified bootstrap on the same disposable site. Initial-build and retry IDs below. |
+| 6 | Cloudflare creates a placeholder | Tests check the dashboard fingerprint, bindings and history. Changed stubs stop before migration. | Earlier hosted retry recovered from the original rejection. A subsequent fresh public-button build on the published candidate deployed on its first attempt. |
 | 7 | Missing temporary password | Missing secret denies enrollment. An unexpected existing Worker binding inventory stops deployment. | Secret binding observed. A fresh hosted install deliberately omitting the secret was not attempted. |
-| 8 | Wrong or expired temporary password | Wrong input, expired database window and unchanged deadline on migration replay are tested. | Original value was lost. Its use on a fresh deployed candidate is **unverified**. |
+| 8 | Wrong or expired temporary password | Wrong input, expired database window and unchanged deadline on migration replay are tested. | The original saved temporary password successfully created the first Administrator on the fresh candidate site. Deliberate wrong or expired input was tested locally. |
 | 9 | Closing the install tab | Setup state lives in D1. Existing installation redirects to sign-in. Raced enrollment creates one account. | The test session was lost and the same site was reopened. No timed, mid-form browser interruption with the original saved password. |
 | 10 | GitHub connection expires | Local code cannot exercise provider OAuth expiry | No live expiration injection. Owner checks the same project’s GitHub connection and retries an existing build after access returns. |
 | 11 | Storage created before a failure | Failed migrations/deploy resume only with matching checkpoint, empty photo store and acceptable database state. Even a database containing only a view is refused. | Fresh D1 and KV survived the first two failed builds and were used successfully in the next build. |
@@ -24,7 +24,7 @@ The release gate is one uninterrupted chain of evidence from the official button
 | 18 | Worker disconnected from GitHub | Source-copy check identifies the reviewed file set. It cannot verify provider authorization or Git linkage. | Normal private pushes triggered Builds. No deliberate disconnection. Owner must verify the repository, branch and build commit in Cloudflare. |
 | 19 | New version points at different storage | Mismatched active, dormant or staged D1/KV/DO blocks migration/promotion. Maintenance receipt checks the live bindings again. | Prior hosted update retained two distinct apartments and their photos. Do not swap live storage for a negative test. |
 | 20 | Update fails and rollback is needed | Failed stage/migration stops promotion; an ambiguous promote is reconciled. Maintenance selects active-version resources. | Prior rollback rehearsals are in the LOGBOOK. No deliberate failed promotion or destructive rollback for this candidate. A code rollback does not restore database content. |
-| 21 | Owner loses setup password | Owner code is checked independently and cannot reopen a claimed site. | **Recovery path passed**. Owner recovery followed by sign-in and Gallery did not test the original setup password. |
+| 21 | Owner loses setup password | Owner code is checked independently and cannot reopen a claimed site. | Owner recovery passed on the earlier site. Original-password enrollment passed independently on the fresh December 2 site. |
 | 22 | Interrupted owner recovery | Expired recovery code refused. After the original password expired, the valid owner code succeeded. A simulated missed success reply, reopen and resubmit led to sign-in, one Administrator and a rejected second claim. | Recovery succeeded on the rehearsal site. No mid-request interruption of a hosted recovery credential change was forced. |
 | 23 | Guest cleanup returns 503 | Worker and private-object gate tests distinguish state-read failure, unfinished setup and maintenance. Service resumes when a good state read returns. Repeat authorized revoke leaves share revision unchanged. | The failed request was a **staff** invitation DELETE. Its response came from our installation gate; the inner hop and underlying cause were not captured. Subsequent hosted revocation passed. |
 | 24 | Backup or restore after a partial install | Unclaimed source, missing barrier, absent photo, wrong digest/key, wrong target/storage and interrupted transfer fail safely. The same verified restore can resume. Restore preserves photos and staff permissions, puts tours in draft and revokes old invitations. | Existing hosted six-room apartment export and restore passed. Older full-installation rehearsals are separate. No new live corruption or half-installed restore was induced. |
@@ -39,6 +39,7 @@ The release gate is one uninterrupted chain of evidence from the official button
 | `7d6f5c8a-0506-4ca6-ac4c-8b1045f7561a` | Guarded update of the existing site, version `0160e3fa-5beb-4ecb-b19d-53f9d69a0981`. Two apartments, six restored JPEGs, guest isolation and ten doorway directions checked. |
 | `3a7c83c4-1e3d-4a95-be30-0daa08ad296f` | Candidate update at private commit `94a61ad` stopped **before clone**. Cloudflare reported an invalid build token belonging to a user who left the organization. That account condition was not independently established. |
 | `59494061-490c-406c-903b-b718d23e4ed6` | **Retry build** for the same commit, repository and selected token cloned, built and deployed successfully without a settings change. Active version `407f9dec-2dea-48a4-8a51-a9c0b02746a1`. Targeted live revoke/replay passed. This was an update. |
+| `5c85154c-3ce7-473d-b1a7-a714db9dd062` | First and only submission from the genuine public button on published candidate `a41cc23`. New private source `204e691`; active version `567b43a4-5f43-4298-8ac2-1866bd4b44db`. Original temporary password, separate staff sign-in and signed-in Gallery passed. |
 
 One provider token error from a previously working build is insufficient evidence to replace a credential. Confirm the listed source, branch and site-owned token. If they match, retry the same build once. If the error persists, ask the Cloudflare site owner to check the token and membership. Do not borrow another site's token or widen permissions.
 
@@ -50,7 +51,7 @@ For the owner, record UTC time, HTTP method, route **pattern**, build/version, s
 
 ## Final button test
 
-**Status: awaiting owner approval.** The only critical first-install feature without hosted proof is enrollment with the original temporary password. The whole chain still needs one clean run on the exact public candidate. An existing user with the authorized GitHub connection is in scope. First-time GitHub signup and organization-specific consent or SSO policies remain separate cases.
+**PASS on December 2, 2026.** The owner approved publication and one fresh isolated installation. The exact public release went from Cloudflare's Deploy button to a signed-in Gallery on the first submission. The original temporary password created the first Administrator. The test used an existing authorized GitHub connection. New GitHub signup and organization-specific policies remain separate cases.
 
 | Release record | Verified value |
 |---|---|
@@ -59,7 +60,21 @@ For the owner, record UTC time, HTTP method, route **pattern**, build/version, s
 | Candidate tree | `636a20a91a9f6e65496360ca9687492339788c6b` |
 | Reviewed Git bundle SHA-256 | `82c3e27c965e4566824df812eaa9c4a8314143ddfa30889e13619ce2f1bec351` |
 
-After the owner approves publication and one new private GitHub copy plus one isolated Workers Free installation, record **Pass**, **Fail** or **Not reached** and UTC time for each step in the LOGBOOK.
+### Results on the fresh installation
+
+| UTC on December 2 | Check | Result |
+|---|---|---|
+| 23:01:13 | Publish and read back default branch | PASS. Public main and tree matched the recorded candidate. |
+| By 23:04:13 | Free plan, public wizard and saved credential | PASS. Current plan showed Free. Selected one new private copy, Worker and stores. Original and permanent passwords saved separately and retrieved before the single submission. |
+| 23:04:20–23:04:32 | Provision and copy | PASS. New database created, private GitHub repository created at 23:04:22, then Cloudflare started the build. All 126 tracked source paths checked; only project and storage identity fields differed. |
+| 23:04:32–23:07:30 | Clone, dependency install, build, deploy and readback | PASS. First build succeeded, zero dependency findings. Version created at 23:05:34. All eight database migrations applied. D1, KV and login Durable Object all differed from three retained rehearsals. Initial readback had zero accounts and zero setup checkpoints. |
+| 23:07:54 | First Administrator setup | PASS. Opened the address printed by the build and used the saved original password in the browser. The form reported **Administrator created**. |
+| 23:08:19–23:09:07 | Staff login, Gallery and setup closure | PASS. Separate login with permanent credentials reached the empty Gallery with New Apartment and Manage staff accounts. Reopening setup redirected to staff. Anonymous dashboard access returned 401. D1 showed one installation, one Administrator, and no photos, tours or invitations. |
+| 23:09:50 | Cloudflare dashboard shortcut | PASS. After refreshing the Worker overview, **Visit** opened the same staff site and a separate browser-tab sign-in reached the Gallery. |
+
+**Decision:** GO for a guided synthetic agency pilot. The public release and the new test installation were the only deployment targets in this run. No manual repair, alternate deploy, recovery enrollment or permission change was needed. Keep the build evidence and the private test installation.
+
+### Procedure used
 
 1. Recheck public main and the candidate tree. Stop on drift. Fast-forward the public template to the exact candidate. Read back its default commit and tree. Verify the [official Deploy button](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2FLevelTwo360%2Fleveltwo360-cloudflare-template) selects that repository.
 2. Open that button. Confirm the intended account is on Workers Free. Use the normal GitHub connection and let the wizard create one **new private copy** with a unique name. Choose a new Worker and new D1 and KV stores; keep the login Durable Object local to it. Stop if the wizard requests payment, wider access, or reuse of a site or store.

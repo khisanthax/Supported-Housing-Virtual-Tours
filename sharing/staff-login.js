@@ -1,4 +1,7 @@
 const form = document.querySelector('#sign-in');
+if (new URLSearchParams(location.search).get('offline-cleanup') === 'failed') {
+  document.querySelector('#message').textContent = 'You signed out. Saved tours could not be removed. Ask your site owner for help before you share this device.';
+}
 form.addEventListener('submit',async event=>{
   event.preventDefault();
   const button = form.querySelector('button');
