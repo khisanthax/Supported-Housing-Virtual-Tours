@@ -2,6 +2,13 @@ import {PERMISSIONS,normalizeRole,effectivePermission} from './access-policy.mjs
 const id=/^[a-f0-9]{32}$/;
 export function validatePolicy(key,value){
  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid policy object');
+ if(key==='site:offline' || key==='site:retention'){
+  const offline=key==='site:offline';
+  if(offline ? Object.keys(value).length!==1 || !Number.isInteger(value.hours) || value.hours<0 || value.hours>24
+    : Object.keys(value).length!==2 || typeof value.hold!=='boolean' || !Number.isInteger(value.days) || value.days<1 || value.days>365)
+    throw Error('Invalid site policy');
+  return value;
+ }
  const role=/^role:(administrator|staff|client)$/.exec(key),user=/^user:([a-z0-9][a-z0-9._-]{2,63})$/.exec(key);
  if(!role&&!user)throw Error('Invalid policy target');
  if(role){if(Object.keys(value).some(k=>!Object.hasOwn(PERMISSIONS,k)))throw Error('Unknown permission');for(const [action,allowed]of Object.entries(value)){if(typeof allowed!=='boolean')throw Error('Use boolean role permissions');const p=PERMISSIONS[action];if(p.individualOnly&&allowed!==(role[1]==='administrator'))throw Error('Queue management requires an individual Staff override');if(p.protected&&allowed!==(role[1]==='administrator'))throw Error('Protected role permission');if(role[1]==='client'&&allowed!==!!p.client)throw Error('Client boundary is locked');}}

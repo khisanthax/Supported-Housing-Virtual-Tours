@@ -21,20 +21,32 @@ export async function storage(operation, ...args) {
     tx.onabort = () => reject(tx.error || new Error('Offline storage transaction failed.'));
   });
 }
-// Read keys only. Dropping a cached copy never removes the shared apartment.
-export async function removeUnavailable(ids) {
-  const allowed=new Set(ids);
+// In one transaction remove expired packages, plus withdrawn grants when online.
+// A null list means no server decision. Do not renew expiry from the device clock.
+export async function removeUnavailable(ids,stamp) {
+  const allowed=ids && new Set(ids),removed=[];
   const db=await database();
   return new Promise((resolve,reject)=>{
     const tx=db.transaction('vault','readwrite'),store=tx.objectStore('vault');
-    const keys=store.openKeyCursor();
+    const keys=store.openCursor();
     keys.onsuccess=()=>{
       const cursor=keys.result;
       if(!cursor)return;
-      if(cursor.key!=='settings'&&!allowed.has(cursor.key))store.delete(cursor.key);
+      const r=cursor.value;
+      if(cursor.key==='settings'){
+        if(allowed && stamp && r.policyStamp!==stamp){
+          store.clear();
+          removed.push('*');
+          return;
+        }
+      }else if(!Number.isFinite(r.expires)||r.expires<=Date.now()||
+        (allowed&&(!allowed.has(cursor.key)||r.policyStamp!==stamp))){
+        cursor.delete();
+        removed.push(cursor.key);
+      }
       cursor.continue();
     };
-    tx.oncomplete=resolve;
+    tx.oncomplete=()=>resolve(removed);
     tx.onabort=()=>reject(tx.error||Error('Could not update offline access.'));
   });
 }
@@ -53,7 +65,7 @@ export async function unseal(key, record, label) {
 }
 export const sealJSON = (key, value, label) => seal(key, encode.encode(JSON.stringify(value)), label);
 export const unsealJSON = async (key, record, label) => JSON.parse(decode.decode(await unseal(key,record,label)));
-export async function openVault(passphrase, create) {
+export async function openVault(passphrase, create, policyStamp) {
   const existing = await storage('get','settings');
   if (!existing && !create) throw new Error('Sign in online to set up offline downloads.');
   const salt = existing?.salt || random(16);
@@ -62,8 +74,8 @@ export async function openVault(passphrase, create) {
     try { await unsealJSON(key,existing.check,'vault-check'); }
     catch { throw new Error('Incorrect device passphrase or damaged storage.'); }
   } else {
-    await storage('add',{salt,check:await sealJSON(key,true,'vault-check')},'settings');
+    await storage('add',{salt,policyStamp,check:await sealJSON(key,true,'vault-check')},'settings');
   }
   return key;
 }
-export const labelFor = record => JSON.stringify([record.id,record.revision,record.expires]);
+export const labelFor = record => JSON.stringify([record.id,record.revision,record.expires,...(record.policyStamp?[record.policyStamp]:[])]);

@@ -1,5 +1,13 @@
 # Development log
 
+## 2026-12-14 – Isolated revocation, cleanup and device checks
+
+128/128 Node tests passed. New local-staff-accounts cases verify two-session resets, disabling, retirement, protected reads and writes, grants, upload reuse, hold, orphan and shared media, interrupted KV deletion, retry and cleanup reporting. official/device-acceptance.mjs ran the bundled app in Miniflare and two Chromium contexts. Moved clock setup ahead of timers and opened the collapsed storage panel in the harness. Observed actual offline reload and passphrase unlock, idle lock with a simulated clock, 401 online while the disconnected copy stayed usable, clearance on return, Gallery cleanup and site-wide off. Earlier local official installer and recovery test passed. Review then found restored staff grants and operator reset of retired names needed tighter checks. Added a named restore reviewer in official/maintenance.mjs and guarded the recovery tool. Next run the revised recovery tests. No live deployment or device wipe.
+
+## 2026-12-14 – Security branch review and first changes
+
+Based on PR #58 e6035bc, after the a41cc23 agency installer. Read the release record, deployment guides, prior compliance work and current sources. Primary session joins and account revisions already revoke disabled and reset accounts. Prior cleanup 400 was fixed. Found a lingering upload ownership path after scope loss, misleading single-batch cleanup feedback and gaps in offline policy and locking. Added site rules through audited UAC, disabled-account retirement, scoped photo reuse, cleanup status and encrypted vault lifecycle controls in cloudflare/ and sharing/. No new schema or service. Corrected an SQL string quoting error found by the first local run. Existing local account suite passed 18/18. Next steps are new test cases, isolated browser checks, documentation and review. No hosted changes.
+
 ## 2026-12-02 - PASS: published installer to signed-in Gallery on a fresh Workers Free site (PR #58)
 
 Owner-approved release a41cc232762019e024d79a106a56519c68228fe1, tree 636a20a91a9f6e65496360ca9687492339788c6b, is the verified public template default. Prior milestones eefa5cc (publication), 68bd111 (wizard submission) and a89ba2a (hosted deployment). Build 5c85154c-3ce7-473d-b1a7-a714db9dd062, private copy 204e69116a40dc305949f6a37bc24ab36067b932, active Worker 567b43a4-5f43-4298-8ac2-1866bd4b44db. One submission, one private GitHub repository, one independent Free installation. Compared all 126 tracked entries to the approved release, with only the expected site-specific naming and storage values differing. Eight D1 migrations and unique D1/KV/login identities verified. The Help Hub stayed inactive.

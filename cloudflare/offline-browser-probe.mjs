@@ -118,23 +118,22 @@ try {
   // Withdrawing the active apartment locks the vault before rendering its unavailable state.
   await page.locator('#offline-unlock').waitFor();
   await unlock();
-  await page.locator('#offline-saved').getByText(/Unavailable online/).waitFor();
+  await page.waitForFunction(() => !document.querySelector('#offline-saved').children.length);
   assert.equal(await page.getByRole('button', { name: 'Open ' + tour.title, exact: true }).count(), 0);
   await action('restore');
   const restored = (await api('dashboard')).apartments.find(item => item.id === id);
   assert.equal(restored.published, 0);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await page.getByRole('button', { name: 'Open ' + tour.title, exact: true }).waitFor();
+  await page.locator('input[value="'+id+'"]').waitFor();
+  await download();
   await page.evaluate(() => {
     const later = Date.now() + 169 * 3600000;
     Date.now = () => later;
     window.dispatchEvent(new Event('online'));
   });
-  await page.locator('#offline-saved').getByText(/Expired/).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Open ' + tour.title, exact: true }).count(), 0);
-  await page.locator('#offline-saved li').filter({ hasText: tour.title })
-    .getByRole('button', { name: 'Remove download', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('#offline-saved').children.length);
+  assert.equal(await page.getByRole('button', { name: 'Open ' + tour.title, exact: true }).count(), 0);
+
   console.log('PASS reconnect revision detection, verified replacement, archive withdrawal, restore unpublished, expired access denial and local removal');
 } finally {
   if (id && context) {

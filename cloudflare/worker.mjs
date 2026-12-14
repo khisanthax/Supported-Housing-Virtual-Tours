@@ -7,7 +7,7 @@ import { uploadsApi } from './uploads-api.mjs';
 import { assertAdditiveUpload } from '../dist/uploads-data.js';
 import {activityEnvelope,recordActivity} from './activity-audit.mjs';
 import {authorize,defaultPermissions,effectivePermission,PERMISSIONS,ROLES} from './access-policy.mjs';
-import {createPolicyStore} from './policy-store.mjs';
+import {validatePolicy,createPolicyStore} from './policy-store.mjs';
 import {enforceStaffRequest,visibleApartments,visibleInvitations} from './staff-request-policy.mjs';
 import {shareExpiration} from './share-expiration.mjs';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
@@ -410,6 +410,10 @@ async function route(request,env,privateStaffOnly,diag=null) {
       if(method==='GET'&&!effectivePermission(requestPrincipal,'apartment.private.view').allowed)for(const apartment of rule.apartments??[]){if(await one('SELECT 1 FROM versions WHERE apartment=? AND available<? AND NOT EXISTS(SELECT 1 FROM apartment_visibility WHERE apartment=?) LIMIT 1',apartment,draftOnly,apartment))fail(403,'Private published viewing is not permitted.');}
 
     }
+    async function sitePolicy(key,defaults) {
+      const row=requestPrincipal && await one('SELECT value,revision FROM uac_policy WHERE key=?',key);
+      return row ? {...validatePolicy(key,JSON.parse(row.value)),revision:row.revision} : {...defaults,revision:0};
+    }
     const operation=request.headers.get('Idempotency-Key');
     if(operation!==null && !idPattern.test(operation)) fail(400,'Invalid operation ID.');
     const actor=account.username ?? ('session:'+hash(account.token));
@@ -428,15 +432,15 @@ async function route(request,env,privateStaffOnly,diag=null) {
       const policies=createPolicyStore(db);
       if(method==='GET'){
         const policyRows=await all('SELECT key,value,revision FROM uac_policy ORDER BY key');
-        const accounts=await all('SELECT a.username,a.role,a.disabled,a.revision,h.last_login FROM staff_accounts a LEFT JOIN staff_login_history h USING(username) ORDER BY a.username');
-        return output({roles:ROLES,defaults:Object.fromEntries(ROLES.map(r=>[r,defaultPermissions(r)])),permissions:PERMISSIONS,accounts:await Promise.all(accounts.map(a=>policies.inspect(a,policyRows))),policies:policyRows,apartments:await all('SELECT apartment AS id,title FROM versions WHERE seq=(SELECT MAX(v.seq) FROM versions v WHERE v.apartment=versions.apartment) ORDER BY title'),history:await all('SELECT * FROM access_history ORDER BY id DESC LIMIT 200'),activity:await all('SELECT * FROM activity_history ORDER BY id DESC LIMIT 200')});
+        const accounts=await all('SELECT a.username,a.role,a.disabled,a.revision,h.last_login FROM staff_accounts a LEFT JOIN staff_login_history h USING(username) WHERE length(a.password_verifier)>0 ORDER BY a.username');
+        return output({roles:ROLES,defaults:Object.fromEntries(ROLES.map(r=>[r,defaultPermissions(r)])),permissions:PERMISSIONS,accounts:await Promise.all(accounts.map(a=>policies.inspect(a,policyRows))),policies:policyRows,apartments:await all('SELECT apartment AS id,title FROM versions WHERE NOT EXISTS(SELECT 1 FROM apartment_visibility h WHERE h.apartment=versions.apartment AND h.state=2) AND seq=(SELECT MAX(v.seq) FROM versions v WHERE v.apartment=versions.apartment) ORDER BY title'),history:await all('SELECT * FROM access_history ORDER BY id DESC LIMIT 200'),activity:await all('SELECT * FROM activity_history ORDER BY id DESC LIMIT 200')});
       }
       if(method==='PATCH'){
         const input=await json(request,2048),role=input.role==='staff'?'editor':input.role;
         if(!['administrator','editor'].includes(role)||!usernamePattern.test(input.username)||!Number.isSafeInteger(input.expectedRevision))fail(400,'Choose an existing user, role and revision.');
         const target=await one('SELECT role,revision FROM staff_accounts WHERE username=?',input.username);if(!target)fail(404,'User not found.');
         try{const result=await db.batch([
-          stmt(`UPDATE staff_accounts SET role=?,revision=revision+1 WHERE username=? AND revision=? AND EXISTS(SELECT 1 FROM staff_accounts a JOIN staff_sessions s USING(username) WHERE a.username=? AND a.role='administrator' AND a.disabled=0 AND s.revision=a.revision AND s.token=? AND s.expires>?)`,role,input.username,input.expectedRevision,account.username,staffTokenHash,Date.now()),
+          stmt(`UPDATE staff_accounts SET role=?,revision=revision+1 WHERE username=? AND password_verifier<>'' AND revision=? AND EXISTS(SELECT 1 FROM staff_accounts a JOIN staff_sessions s USING(username) WHERE a.username=? AND a.role='administrator' AND a.disabled=0 AND s.revision=a.revision AND s.token=? AND s.expires>?)`,role,input.username,input.expectedRevision,account.username,staffTokenHash,Date.now()),
           stmt('INSERT INTO access_history(actor,target,previous,new_value,created) SELECT ?,?,?,?,? WHERE changes()=1',account.username,'role:'+input.username,JSON.stringify({role:target.role}),JSON.stringify({role}),Date.now())
         ]);if(!result[0].meta.changes)fail(409,'User or session changed. Reload.');}catch(error){fail(409,error.message.includes('Last active')?'The last active Administrator must be preserved.':'Role change could not be saved. Reload.');}return output({ok:true});
       }
@@ -451,8 +455,8 @@ async function route(request,env,privateStaffOnly,diag=null) {
         WHERE a.username=? AND a.revision=? AND a.role='administrator' AND a.disabled=0
         AND s.token=? AND s.revision=a.revision AND s.expires>?)`;
       const administratorSession=()=>[account.username,account.revision,staffTokenHash,Date.now()];
-      if (method==='GET') return output({passwordAccounts,currentUsername:account.username,
-        accounts:await all(`SELECT username,role,disabled FROM ${staffAccountTable} ORDER BY username`)});
+      if (method==='GET') return output({passwordAccounts,canRetire:!!requestPrincipal,currentUsername:account.username,
+        accounts:await all(`SELECT username,role,disabled FROM ${staffAccountTable} ${passwordAccounts?"WHERE password_verifier<>''":''} ORDER BY username`)});
       if (method==='POST') {
         const input=await json(request,2048);
         const username=normalizeUsername(input.username);
@@ -479,6 +483,16 @@ async function route(request,env,privateStaffOnly,diag=null) {
         const username=normalizeUsername(input.username);
         if (!usernamePattern.test(username) || username===account.username) fail(400,'Choose another staff account.');
         const reset=input.action==='reset';
+        if (passwordAccounts && requestPrincipal && input.action==='retire') {
+          // Reserve the name for audit history. A new person must never inherit this identity.
+          const result=await db.batch([
+            stmt(`UPDATE staff_accounts SET password_verifier='',revision=revision+1
+              WHERE username=? AND disabled=1 AND password_verifier<>'' AND ${administratorGuard}`,username,...administratorSession()),
+            stmt('DELETE FROM staff_sessions WHERE username=? AND changes()=1',username)
+          ]);
+          if(!result[0].meta.changes)fail(409,'Disable this account first. Check your session and try again.');
+          return output({ok:true});
+        }
         if (!['reset','disable','enable'].includes(input.action)) fail(400,'Choose a valid account action.');
         const target=await one(`SELECT ${passwordAccounts?'username':'email'} FROM ${staffAccountTable} WHERE username=?`,username);
         if (!target) fail(404,'Staff account not found.');
@@ -486,12 +500,12 @@ async function route(request,env,privateStaffOnly,diag=null) {
           if (!validNewStaffPassword(input.password)) fail(400,'Use at least 15 characters and at most 256 UTF-8 bytes.');
           const {verifier}=await derivePassword(env,url,'hash',{password:input.password},diag);
           const result=await run(`UPDATE staff_accounts SET password_verifier=?,revision=revision+1
-            WHERE username=? AND ${administratorGuard}`,verifier,username,...administratorSession());
+            WHERE username=? AND password_verifier<>'' AND ${administratorGuard}`,verifier,username,...administratorSession());
           if (!result.meta.changes) fail(409,'Account or administrator session changed.');
           return output({ok:true});
         }
         const result=await run(`UPDATE ${staffAccountTable} SET disabled=CASE WHEN ? THEN disabled ELSE ? END,
-          revision=revision+1 WHERE username=? AND ${administratorGuard}`,Number(reset),Number(input.action==='disable'),username,...administratorSession());
+          revision=revision+1 WHERE username=? ${passwordAccounts?"AND password_verifier<>''":''} AND ${administratorGuard}`,Number(reset),Number(input.action==='disable'),username,...administratorSession());
         if (!result.meta.changes) fail(409,'Account or administrator session changed.');
         if (reset) {
           await throttle('staff-reset',username);
@@ -508,6 +522,16 @@ async function route(request,env,privateStaffOnly,diag=null) {
         individualAccounts?staffTokenHash:cookie(request,'kv_staff'));
       return output({ok:true},200,setCookie(staffCookie,'',0,passwordAccounts || url.protocol==='https:'));
     }
+    let offlineHours,policyStamp;
+    if (path==='/api/staff/offline' || path.startsWith('/api/staff/offline/')) {
+      const limit=env.TOUR_OFFLINE_HOURS===undefined ? 24 : Number(env.TOUR_OFFLINE_HOURS);
+      const policy=await sitePolicy('site:offline',{hours:limit});
+      if (policy.revision && policy.hours===0) fail(403,'Offline downloads are turned off by your agency.');
+      if (!Number.isInteger(limit) || limit<1 || limit>168) fail(503,'Offline access duration is not configured correctly.');
+      offlineHours=Math.min(limit,policy.hours);
+      // Do not persist usernames in the device vault. Invalidate older grants on policy or account changes.
+      policyStamp=hash(JSON.stringify([actor,account.revision,policy.revision,offlineHours]));
+    }
     if (method==='GET' && path==='/api/staff/offline') {
       const apartments=await all(`SELECT v.apartment AS id,v.title,CAST(v.seq AS TEXT) AS revision,v.manifest,EXISTS(SELECT 1 FROM versions p WHERE p.apartment=v.apartment AND p.available<? AND NOT EXISTS(SELECT 1 FROM apartment_visibility WHERE apartment=v.apartment)) AS published,
         (SELECT SUM(p.bytes) FROM json_each(v.photos) j JOIN photos p ON p.id=j.value WHERE NOT EXISTS(SELECT 1 FROM json_each(v.manifest,'$.builder.excluded') e WHERE e.value=j.key)) AS bytes
@@ -517,7 +541,7 @@ async function route(request,env,privateStaffOnly,diag=null) {
         AND NOT EXISTS(SELECT 1 FROM json_each(v.manifest,'$.rooms') r,json_each(r.value,'$.links') l WHERE json_extract(l.value,'$.pending')=1)))
         AND NOT EXISTS(SELECT 1 FROM apartment_visibility h WHERE h.apartment=v.apartment AND h.state IN (2,3))
         ORDER BY v.title`,draftOnly);
-      return output({apartments:(requestPrincipal?visibleApartments(requestPrincipal,apartments):apartments).flatMap(({manifest,...a})=>{try{validateApartment(JSON.parse(manifest));return [a];}catch{return [];}}),now});
+      return output({apartments:(requestPrincipal?visibleApartments(requestPrincipal,apartments):apartments).flatMap(({manifest,...a})=>{try{validateApartment(JSON.parse(manifest));return [a];}catch{return [];}}),now,policyStamp});
     }
     const offline=/^\/api\/staff\/offline\/([a-f0-9]{32})\/(manifest|images\/([a-z0-9-]+))$/.exec(path);
     if (method==='GET' && offline) {
@@ -534,9 +558,7 @@ async function route(request,env,privateStaffOnly,diag=null) {
         if(!offlineTour.rooms.some(r=>r.id===room))fail(404,'Viewpoint is excluded.');return tourAsset(version,room,env,false,diag);
       }
       const images=JSON.parse(version.offline_images).filter(i=>offlineTour.rooms.some(r=>r.id===i.room));
-      const offlineHours=env.TOUR_OFFLINE_HOURS===undefined ? 24 : Number(env.TOUR_OFFLINE_HOURS);
-      if (!Number.isInteger(offlineHours) || offlineHours<1 || offlineHours>168) fail(503,'Offline access duration is not configured correctly.');
-      return output({tour:offlineTour,revision,expires:now+offlineHours*hour,images});
+      return output({tour:offlineTour,revision,expires:now+offlineHours*hour,images,policyStamp});
     }
     if (method==='POST' && path==='/api/staff/photos') {
       if(url.searchParams.get('purpose')==='uploads')await requireUploadQueue(url.searchParams.get('apartment'));
@@ -554,7 +576,8 @@ async function route(request,env,privateStaffOnly,diag=null) {
       } catch (error) { fail(400,error.message); }
       const photo=operation ? createHmac('sha256',env.GUEST_CODE_KEY).update(JSON.stringify([actor,operation])).update(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).digest('hex').slice(0,32) : id();
       const priorPhoto=operation && await one('SELECT ready FROM photos WHERE id=?',photo);
-      if(priorPhoto?.ready)return output({id:photo,bytes:bytes.byteLength},201);
+      if(priorPhoto?.ready===-1)fail(409,'Photo cleanup is in progress. Choose the photo again.');
+      if(priorPhoto?.ready===1)return output({id:photo,bytes:bytes.byteLength},201);
       if(!priorPhoto){
       try { await db.batch([
         stmt(`INSERT INTO photos(id,bytes) SELECT ?,? WHERE
@@ -598,9 +621,13 @@ async function route(request,env,privateStaffOnly,diag=null) {
 
       if(requestPrincipal&&requestPrincipal.role!=='administrator'){
         for(const photo of ids){
-          if(await one('SELECT 1 FROM photo_ownership WHERE photo=? AND username=?',photo,account.username))continue;
-          const references=await all('SELECT DISTINCT apartment AS id FROM versions v,json_each(v.photos) j WHERE j.value=?',photo);
-          if(!visibleApartments(requestPrincipal,references).length)fail(403,'Photo is outside your apartment access.');
+          // An upload receipt cannot grant continuing access after a tour is withdrawn or reassigned.
+          const references=await all(`SELECT DISTINCT v.apartment AS id,h.state,
+            EXISTS(SELECT 1 FROM versions p WHERE p.apartment=v.apartment AND p.available<? AND h.state IS NULL) AS published
+            FROM versions v JOIN json_each(v.photos) j LEFT JOIN apartment_visibility h ON h.apartment=v.apartment
+            WHERE j.value=? AND v.seq=(SELECT MAX(seq) FROM versions WHERE apartment=v.apartment)`,draftOnly,photo);
+          if(!references.length && await one('SELECT 1 FROM photo_ownership WHERE photo=? AND username=? AND NOT EXISTS(SELECT 1 FROM versions v,json_each(v.photos) j WHERE j.value=?)',photo,account.username,photo))continue;
+          if(!visibleApartments(requestPrincipal,references.filter(r=>![2,3].includes(r.state))).length)fail(403,'Photo is outside your apartment access.');
         }
       }
       if (replacement && !idPattern.test(replacement)) fail(400,'Invalid apartment.');
@@ -623,6 +650,8 @@ async function route(request,env,privateStaffOnly,diag=null) {
           SELECT ?,json_object('scope',json_object('mode','selected','apartments',json_array(?))),1,?,? WHERE changes()=1
           ON CONFLICT(key) DO UPDATE SET value=json_set(uac_policy.value,'$.scope',json_insert(COALESCE(json_extract(uac_policy.value,'$.scope'),json('{"mode":"selected","apartments":[]}')),'$.apartments[#]',?)),revision=revision+1,changed_by=excluded.changed_by,changed_at=excluded.changed_at
           WHERE COALESCE(json_extract(uac_policy.value,'$.scope.mode'),'selected')='selected'`, 'user:'+account.username,apartment,account.username,now,apartment));
+        // Keep the changes() chain for idempotency and automatic scope assignment intact.
+        if(requestPrincipal && ids.length)writes.push(stmt('DELETE FROM photo_ownership WHERE photo IN ('+ids.map(()=>'?').join(',')+') AND EXISTS(SELECT 1 FROM versions v,json_each(v.photos) j WHERE j.value=photo_ownership.photo)',...ids));
         const saved=writes.length===1?await statement.run():(await db.batch(writes))[0];
         if (!saved.meta.changes) {const previous=await replayDraft();if(previous)return previous;fail(409,'Apartment or uploads changed. Review your edits before reloading.');}
       } catch(error) { if (error.message.includes('UNIQUE')) {const previous=await replayDraft();if(previous)return previous;fail(409,'This apartment changed. Review your edits before reloading.');} throw error; }
@@ -634,6 +663,7 @@ async function route(request,env,privateStaffOnly,diag=null) {
     if (method==='PATCH' && lifecycle) {
       const apartment=lifecycle[1];
       const {action,expectedVersion,privacyReviewed}=await json(request);
+      if(action==='remove' && (await sitePolicy('site:retention',{hold:false})).hold) fail(409,'A records hold blocks removal.');
       const latest=await current(apartment);
       const state=await one('SELECT state FROM apartment_visibility WHERE apartment=?',apartment);
       if (!latest || state?.state===2) fail(404,'Apartment not found.');
@@ -678,30 +708,50 @@ async function route(request,env,privateStaffOnly,diag=null) {
       if (!version) fail(404,'Tour not found.');
       return output({tour:cleanTour(JSON.parse(version.manifest)),photos:JSON.parse(version.photos),revision:version.seq});
     }
-    if (method==='POST' && path==='/api/staff/cleanup') {
-      // Keep the current draft, the live publication and every version still warming.
-      const pruned=await run(`DELETE FROM versions WHERE rowid IN (SELECT v.rowid FROM versions v
-        WHERE EXISTS(SELECT 1 FROM apartment_visibility h WHERE h.apartment=v.apartment AND h.state=2)
+    if (path==='/api/staff/cleanup' && ['GET','POST'].includes(method)) {
+      const {days,hold}=await sitePolicy('site:retention',{days:1,hold:false});
+      const cutoff=now-days*24*hour;
+      // Count the same candidates that a bounded cleanup will prune. No titles or photo IDs.
+      const eligible=`EXISTS(SELECT 1 FROM apartment_visibility h WHERE h.apartment=v.apartment AND h.state=2)
         OR (v.seq<(SELECT MAX(d.seq) FROM versions d WHERE d.apartment=v.apartment)
           AND (v.available=? OR (v.available<=? AND v.seq<
-            (SELECT MAX(p.seq) FROM versions p WHERE p.apartment=v.apartment AND p.available<=?))))
-        LIMIT 50)`,draftOnly,now,now);
+            (SELECT MAX(p.seq) FROM versions p WHERE p.apartment=v.apartment AND p.available<=?))))`;
+      if (method==='GET') {
+        const revisions=await one(`SELECT COUNT(*) AS pending FROM versions v WHERE ${eligible}`,draftOnly,now,now);
+        const media=await one(`SELECT COUNT(*) AS unused, COUNT(CASE WHEN p.ready=-1 OR a.created<? THEN 1 END) AS eligible
+          FROM photos p LEFT JOIN photo_age a ON p.id=a.id WHERE NOT EXISTS
+          (SELECT 1 FROM versions v,json_each(v.photos) j WHERE j.value=p.id)`,cutoff);
+        const removed=await all(`SELECT h.apartment AS id, EXISTS(SELECT 1 FROM versions WHERE apartment=h.apartment) AS pending
+          FROM apartment_visibility h WHERE h.state=2 ORDER BY h.apartment`);
+        return output({days,hold,removed,...revisions,...media});
+      }
+      if (hold) fail(409,'A records hold blocks cleanup.');
+      // Keep the current draft, the live publication and every version still warming.
+      // Older installs kept upload receipts even for linked photos. Expire them before
+      // removing the last reference so an old receipt never becomes a new upload grant.
+      if(requestPrincipal)await run('DELETE FROM photo_ownership WHERE photo IN (SELECT j.value FROM versions v,json_each(v.photos) j)');
+      const pruned=await run(`DELETE FROM versions WHERE rowid IN (SELECT v.rowid FROM versions v
+        WHERE ${eligible} LIMIT 50)`,draftOnly,now,now);
       // Legacy uploads acquire a grace period the first time maintenance runs.
       await run('INSERT OR IGNORE INTO photo_age SELECT id,? FROM photos WHERE id NOT IN (SELECT id FROM photo_age) LIMIT 50',now);
       const reserved=await all(`UPDATE photos SET ready=-1 WHERE id IN (
         SELECT p.id FROM photos p JOIN photo_age a ON a.id=p.id WHERE
           (p.ready=-1 OR a.created<?) AND NOT EXISTS (
             SELECT 1 FROM versions v, json_each(v.photos) j WHERE j.value=p.id)
-        LIMIT 10) RETURNING id`,now-24*hour);
+        LIMIT 10) RETURNING id`,cutoff);
       let deleted=0;
       for (const photo of reserved) {
-        await env.PHOTOS.delete(photo.id);
+        try { await env.PHOTOS.delete(photo.id); }
+        catch { fail(503,'Cleanup stopped. Some items may be gone. Check storage and retry cleanup.'); }
         const result=await db.batch([
           stmt('DELETE FROM photos WHERE id=? AND ready=-1',photo.id),
-          stmt('DELETE FROM photo_age WHERE id=? AND NOT EXISTS(SELECT 1 FROM photos WHERE id=?)',photo.id,photo.id)
+          stmt('DELETE FROM photo_age WHERE id=? AND NOT EXISTS(SELECT 1 FROM photos WHERE id=?)',photo.id,photo.id),
+          ...(requestPrincipal?[stmt('DELETE FROM photo_ownership WHERE photo=? AND NOT EXISTS(SELECT 1 FROM photos WHERE id=?)',photo.id,photo.id)]:[])
         ]);
         deleted+=result[0].meta.changes;
       }
+      if(requestPrincipal)await run(`DELETE FROM photo_ownership WHERE photo IN (
+        SELECT o.photo FROM photo_ownership o WHERE NOT EXISTS(SELECT 1 FROM photos p WHERE p.id=o.photo) LIMIT 50)`);
       return output({versions:pruned.meta.changes,photos:deleted});
     }
     async function uploadInventory(){

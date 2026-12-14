@@ -1,4 +1,4 @@
-const CACHE = 'housing-offline-v9';
+const CACHE = 'housing-offline-v10';
 const SHELL = [
   '/offline/', '/offline/app.webmanifest', '/offline/icon-192.png', '/offline/icon-512.png',
   '/offline/styles.css', '/offline/offline.css', '/offline/app.js',
@@ -26,7 +26,7 @@ self.addEventListener('message', event => {
 });
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin || !SHELL.includes(url.pathname)) return;
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.search || !SHELL.includes(url.pathname)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     return await cache.match(url.pathname) || fetch(event.request);

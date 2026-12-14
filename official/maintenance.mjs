@@ -219,7 +219,7 @@ async function verifyRestoredImage(site,key,bytes){
   throw new MaintenanceError('Photo verification is waiting for KV. Retry the same restore after propagation.');
 }
 
-async function restoreVerifiedCopy(site,{path,privateKey,expectedDigest}){
+async function restoreVerifiedCopy(site,{path,privateKey,expectedDigest,reviewer}){
   if (!digest.test(expectedDigest??'') || await fileDigest(path)!==expectedDigest) throw new MaintenanceError('The file does not match the trusted backup SHA-256.');
   const {query}=site;
   await site.assertCurrent?.();
@@ -253,6 +253,11 @@ async function restoreVerifiedCopy(site,{path,privateKey,expectedDigest}){
     // values allow a stopped restore to retry against the same verified snapshot.
     database.prepare('UPDATE versions SET available=?').run(Number.MAX_SAFE_INTEGER);
     database.exec('UPDATE shares SET revoked=COALESCE(revoked,1)');
+    // Restored grants may predate a withdrawal. Only a vetted recovery Administrator
+    // should review the restored drafts before Staff access is explicitly restored.
+    if(!reviewer || !database.prepare("SELECT 1 FROM staff_accounts WHERE role='administrator' AND disabled=0 AND length(password_verifier)>0 AND username=?").get(reviewer))
+      throw new MaintenanceError('Set LT360_RESTORE_ADMIN to a current, approved Administrator who was active in this backup.');
+    database.prepare('UPDATE staff_accounts SET disabled=1,revision=revision+1 WHERE disabled=0 AND username<>?').run(reviewer);
     const tables=targetSchema.filter(item=>item.type==='table'&&!skip.has(item.name)).map(item=>item.name);
     const existing=await getLock(query);
     if(!existing){
@@ -298,7 +303,7 @@ async function restoreVerifiedCopy(site,{path,privateKey,expectedDigest}){
   }
 }
 
-export async function restore(site,{path,privateKey,expectedDigest}){
+export async function restore(site,{path,privateKey,expectedDigest,reviewer}){
   if ((await stat(path)).size>1024*1024*1024)throw new MaintenanceError('The encrypted snapshot exceeds the 1 GiB recovery limit.');
   // Both verification passes use the same private ciphertext. A replacement of
   // the input path after the digest check cannot change a second-pass transfer.
@@ -306,7 +311,7 @@ export async function restore(site,{path,privateKey,expectedDigest}){
   try {
     const copy=join(directory,'snapshot');
     await copyFile(path,copy);
-    await restoreVerifiedCopy(site,{path:copy,privateKey,expectedDigest});
+    await restoreVerifiedCopy(site,{path:copy,privateKey,expectedDigest,reviewer});
   } finally { await rm(directory,{recursive:true,force:true}); }
 }
 
@@ -336,7 +341,7 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
         console.log(JSON.stringify(await backUp(site,{path,publicKey:JSON.parse(await readFile(key,'utf8'))})));
       }
       if(action==='restore'){
-        await restore(site,{path,privateKey:JSON.parse(await readFile(key,'utf8')),expectedDigest});
+        await restore(site,{path,reviewer:process.env.LT360_RESTORE_ADMIN,privateKey:JSON.parse(await readFile(key,'utf8')),expectedDigest});
         console.log('Restored and verified. Sign in at '+site.origin+'/staff.');
       }
       if(action==='unlock-backup'){

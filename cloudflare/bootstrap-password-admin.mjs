@@ -28,7 +28,7 @@ else if (password.endsWith('\n')) password = password.slice(0, -1);
 const verifier = hashStaffPassword(password);
 const quote = value => "'" + value.replaceAll("'", "''") + "'";
 process.stdout.write(recovery ? `UPDATE staff_accounts SET password_verifier=${quote(verifier)},disabled=0,revision=revision+1
-WHERE username=${quote(username)} AND role='administrator';
+WHERE username=${quote(username)} AND role='administrator' AND length(password_verifier)>0;
 SELECT changes() AS recovered_administrators;\n` : `INSERT INTO staff_accounts (username,password_verifier,role)
 SELECT ${quote(username)},${quote(verifier)},'administrator'
 WHERE NOT EXISTS (SELECT 1 FROM staff_accounts);\n`);
