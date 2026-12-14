@@ -48,10 +48,24 @@ async function verifyJPEG(blob) {
 export async function startOffline(showTour, closeTour) {
   document.title = 'Available Offline · Supported Housing';
   let key, controller, catalog = null, connection = 'Checking connection…';
+  let policyStamp,idleTimer,lastActivity=0;
+  const idleLimit=5*60000;
+  function touch(){
+    if(!key)return;
+    if(lastActivity && Date.now()-lastActivity>=idleLimit){locked();return;}
+    lastActivity=Date.now();
+    clearTimeout(idleTimer);
+    idleTimer=setTimeout(locked,idleLimit);
+  }
   let active, timer, installPrompt, generation = 0, checkNumber = 0, opening = false, shellReady = false;
   const channel = new BroadcastChannel('housing-staff-offline');
   const locked = () => {
     generation++;
+    clearTimeout(idleTimer);
+    lastActivity=0;
+    $('offline-choices').replaceChildren();
+    $('offline-used').textContent='';
+    say('');
     controller?.abort();
     clearTimeout(timer);
     active = null;
@@ -64,7 +78,16 @@ export async function startOffline(showTour, closeTour) {
     $('offline-pass').value = '';
     updateControls();
   };
-  channel.onmessage = event => { if (event.data === 'sign-out') locked(); };
+  channel.onmessage = event => {
+    if (event.data !== 'sign-out') return;
+    checkNumber++;
+    catalog=null;
+    connection='Online · Staff sign-in required';
+    locked();
+  };
+  for(const name of ['keydown','pointerdown','pointermove','wheel'])window.addEventListener(name,e=>{
+    if(e.isTrusted && (name!=='pointermove'||e.buttons))touch();
+  },{passive:true});
   function updateControls() {
     $('offline-connection').textContent = connection;
     $('offline-unlock').hidden = !!key || (!catalog && connection !== 'Offline');
@@ -80,18 +103,22 @@ export async function startOffline(showTour, closeTour) {
       if (response.ok) {
         connection = 'Online · Staff authenticated';
         if(!Array.isArray(catalog))throw Error('Invalid offline catalog.');
-        if (active && !catalog.some(item=>item.id===active.id)) locked();
-        await removeUnavailable(catalog.map(item=>item.id));
+        if ((key && policyStamp!==result.policyStamp) || (active && !catalog.some(item=>item.id===active.id))) locked();
+        policyStamp=result.policyStamp;
+        const removed=await removeUnavailable(catalog.map(item=>item.id),policyStamp);
+        if(check!==checkNumber)return;
+        if(removed.includes('*')||removed.includes(active?.id))locked();
+        if(removed.length)say('Expired or withdrawn downloads were cleared.');
       }
       else {
-        connection = [401,403].includes(response.status) ? 'Online · Staff sign-in required' : 'Online · Service unavailable';
+        connection = response.status===403 ? 'Online · Offline access disabled' : response.status===401 ? 'Online · Staff sign-in required' : 'Online · Service unavailable';
         locked();
         if([401,403].includes(response.status))await storage('clear');
       }
     } catch (error) {
       if (check !== checkNumber) return;
       catalog = null;
-      connection = error.name === 'TimeoutError' && navigator.onLine ? 'Server unreachable' : 'Offline';
+      connection = navigator.onLine ? 'Server or storage unavailable' : 'Offline';
       if (connection !== 'Offline') locked();
     }
     updateControls();
@@ -169,7 +196,7 @@ export async function startOffline(showTour, closeTour) {
       if (version !== generation) return;
       $('tour').scrollIntoView({block:'start'});
       say('Saved tour open · Read only');
-      timer = setTimeout(() => { locked(); say('Offline access expired. Sign in and download again.'); },Math.max(0,record.expires-Date.now()));
+      timer = setTimeout(() => { locked(); removeUnavailable(null).catch(()=>say('Clear expired downloads in browser settings.')); say('Offline access expired. Sign in and download again.'); },Math.max(0,record.expires-Date.now()));
     } finally { opening = false; }
   }
   async function download(apartment, signal, advance) {
@@ -180,7 +207,8 @@ export async function startOffline(showTour, closeTour) {
     validateApartment(tour);
     if (revision !== apartment.revision || !Number.isFinite(expires) || expires <= Date.now() ||
         images.length !== tour.rooms.length || tour.rooms.some(room => room.links.some(link=>link.pending))) throw new Error('This tour changed or is incomplete. Refresh the catalog and try again.');
-    const record = {id:apartment.id,revision,expires,images:{},bytes:0};
+    if(packageInfo.policyStamp!==policyStamp)throw Error('Offline rules changed. Reopen the viewer.');
+    const record = {id:apartment.id,revision,expires,policyStamp,images:{},bytes:0};
     const label = labelFor(record);
     for (const room of tour.rooms) {
       const expected = images.find(image => image.room === room.id);
@@ -197,7 +225,7 @@ export async function startOffline(showTour, closeTour) {
     record.manifest = await sealJSON(vaultKey,tour,label);
     record.bytes += record.manifest.ciphertext.size + record.manifest.iv.length;
     const latest = await readJSON(url+'/manifest',signal);
-    if (latest.revision !== revision || signal.aborted || key !== vaultKey || expires <= Date.now()) throw new Error('The download changed or was cancelled. Try again.');
+    if (latest.policyStamp!==record.policyStamp || latest.revision !== revision || signal.aborted || key !== vaultKey || expires <= Date.now()) throw new Error('The download changed or was cancelled. Try again.');
     // One transaction per apartment keeps an existing complete copy if the write fails.
     await storage('put',record,record.id);
   }
@@ -218,9 +246,11 @@ export async function startOffline(showTour, closeTour) {
     button.disabled = true;
     const version = generation;
     try {
-      const unlocked = await openVault($('offline-pass').value,!!catalog);
+      await removeUnavailable(null);
+      const unlocked = await openVault($('offline-pass').value,!!catalog,policyStamp);
       if (version !== generation) return;
       key = unlocked;
+      touch();
       $('offline-library').hidden = false;
       say('');
       updateControls();
@@ -275,16 +305,22 @@ export async function startOffline(showTour, closeTour) {
   window.addEventListener('offline',refresh);
   window.addEventListener('pagehide',locked);
   document.addEventListener('visibilitychange',()=>{
-    if (document.hidden) return;
+    if (document.hidden) { locked();return; }
     if (active && active.expires <= Date.now()) locked();
     refresh();
   });
-  setInterval(refresh,60000);
+  window.addEventListener('pageshow',e=>{if(e.persisted)refresh();});
+  setInterval(async()=>{
+    if(active && active.expires<=Date.now())locked();
+    if(navigator.onLine)refresh();
+    else try{await removeUnavailable(null);if(key)await render();}catch{locked();}
+  },60000);
   // Register immediately so the browser can offer installation before a download.
   verifyShell().then(async () => {
     shellReady = true;
     if (key) await render();
   }).catch(error=>say(error.message));
+  await removeUnavailable(null);
   await refreshConnection();
   $('offline-unlock-button').textContent = await storage('get','settings') ? 'Unlock downloads' : 'Set up offline downloads';
 }

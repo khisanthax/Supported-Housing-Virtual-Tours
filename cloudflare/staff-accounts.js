@@ -25,12 +25,21 @@ async function refresh() {
   const data = await request('GET');
   const { accounts, currentUsername } = data;
   passwordAccounts = data.passwordAccounts === true;
+  if(data.canRetire && !document.querySelector('a[href="/staff/uac"]')){
+    const link=document.createElement('a');
+    link.href='/staff/uac';
+    link.textContent='Permissions, device rules and access history';
+    create.before(link);
+  }
   document.querySelector('#create-title').textContent = passwordAccounts ? 'Create staff account' : 'Link a Firebase account';
   create.querySelector('button').textContent = passwordAccounts ? 'Create account' : 'Link account';
   showField(create.elements.firebaseUid, !passwordAccounts);
   showField(create.elements.email, !passwordAccounts);
   showField(create.elements.password, passwordAccounts);
   manage.elements.action.options[0].textContent = passwordAccounts ? 'Reset password' : 'Send password reset email';
+  if (data.canRetire && !manage.querySelector('option[value="retire"]')) {
+    manage.elements.action.add(new Option('Remove a disabled account for good','retire'));
+  }
   updateResetField();
   document.querySelector('#accounts').replaceChildren(...accounts.map(account => {
     const item = document.createElement('li');
@@ -49,6 +58,8 @@ async function refresh() {
 for (const [form, method] of [[create, 'POST'], [manage, 'PATCH']]) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if(form===manage && manage.elements.action.value==='retire' &&
+      !confirm('Remove '+manage.elements.username.value+' for good? This ends all sessions. The name stays in the history and cannot be used again.'))return;
     const button = form.querySelector('button');
     button.disabled = true;
     try {

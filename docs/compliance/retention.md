@@ -1,5 +1,7 @@
 # Draft data ownership and retention policy
 
+Use [the disposal and exit procedure](disposal.md) for the PR #59 review build. A site-wide pause covers new Remove and Cleanup requests. IT must still preserve records separately. Proposed periods below require agency approval.
+
 **Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
 
 **Owner for adoption:** agency records/privacy officer. Under the published template license, the agency controls its installation and its agency data. Confirm property-owner permissions, image copyright and any tenant rights before approving capture. The agency designates a records custodian, backup custodian and alternate. Only the custodian authorizes disposal or release. Any hosting or support provider receives a limited purpose and written confidentiality, return and disposal duties. [Agency license](https://github.com/khisanthax/leveltwo360-cloudflare-template/blob/774273166e49846c6a2e06dd1b00a35a824a93a4/LICENSE)
@@ -18,4 +20,4 @@ These are **proposed pilot limits** for counsel and the agency to approve. Contr
 
 **Handling a request.** Verify requester through an existing agency channel. Record the private case reference, scope, custodian and due date. Check legal hold before deleting. Withdraw public-facing access first. Review each store in the [inventory](inventory.md) and document what was removed, what is restricted pending expiry and who controls external copies. Confirm outcome through the agency’s private channel. A restore can reintroduce previously removed records and old invitations. Reconcile the withdrawal list while the restored site is closed.
 
-**Current product limitation.** The Gallery cleanup action failed in the default hosted settings during both release checks. A technically authorized operator pathway worked in isolated tests. Before real content, fix and verify the ordinary path or document and witness a controlled operator procedure that satisfies the agency’s deletion commitment. Do not promise immediate physical erasure or recall of recipient copies. [Test E06](evidence.md)
+**Prior audit.** The Gallery cleanup action originally failed. The fixed path passed locally. A technically authorized operator pathway worked in isolated tests. Before real content, fix and verify the ordinary path or document and witness a controlled operator procedure that satisfies the agency’s deletion commitment. Do not promise immediate physical erasure or recall of recipient copies. [Test E06](evidence.md)

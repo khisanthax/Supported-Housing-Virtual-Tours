@@ -13,4 +13,6 @@ test('offline content requires the passphrase and authenticates the apartment re
   await assert.rejects(unsealJSON(wrongKey,encrypted,labelFor(record)));
   await assert.rejects(unsealJSON(key,encrypted,labelFor({...record,expires:record.expires+60_000})));
   await assert.rejects(unsealJSON(key,encrypted,labelFor({...record,revision:'version-2'})));
+  const bound=await sealJSON(key,manifest,labelFor({...record,policyStamp:'first'}));
+  await assert.rejects(unsealJSON(key,bound,labelFor({...record,policyStamp:'second'})));
 });

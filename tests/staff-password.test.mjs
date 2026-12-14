@@ -80,5 +80,8 @@ test('operator recovery resets only an existing administrator and invalidates it
     for(const username of ['editor','missing']) database.exec(recover(username).stdout);
     assert.equal(database.prepare("SELECT password_verifier FROM staff_accounts WHERE username='editor'").get().password_verifier,'unchanged');
     assert.equal(database.prepare('SELECT COUNT(*) AS n FROM staff_accounts').get().n,2);
+    database.exec("INSERT INTO staff_accounts VALUES('retired','','administrator',1,7)");
+    database.exec(recover('retired').stdout);
+    assert.equal(database.prepare("SELECT disabled FROM staff_accounts WHERE username='retired'").get().disabled,1);
   } finally { database.close(); }
 });

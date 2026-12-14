@@ -1,5 +1,7 @@
 # Encrypted apartment backups
 
+**Review build.** A full site restore requires a named recovery Administrator. Set `LT360_RESTORE_ADMIN` to the approved username before running the [maintenance tool](official/README.md). The user must be an active Administrator in the archive. This restores that account's old password verifier. Confirm control of that password first. All other accounts start disabled. Compare the offline, hold and access rules and every unit with the current withdrawal list before granting access. A portable apartment backup can still contain withdrawn views. Follow [disposal and recovery](docs/compliance/disposal.md).
+
 **Photo privacy.** New apartment backups keep clean photos. An old backup may hold GPS or camera tags. Importing it makes a clean draft. The original backup file stays as it was. Full site backups can hold old data. Store them in a safe place.
 
 In the Gallery, open **Manage apartment → Export .shtour**, or choose **Export Backup** in the editor. Enter and confirm a unique backup password of at least 12 characters. **Encrypt and Download** creates a named, dated `.shtour.zip`. Store the file in agency-approved backup storage, rename it with an apartment reference/date if appropriate, and keep the password separately in approved secure storage. The app cannot recover a lost password. Do not reuse staff login passwords or guest phrases.

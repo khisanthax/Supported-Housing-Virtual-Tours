@@ -74,6 +74,13 @@ for (const name of ['request-recovery.js','staff.html','staff-login.html','guest
     .replace('<label>Staff passphrase', '<label id="username-field" hidden>Username<input name="username" maxlength="64" autocomplete="username" disabled></label><label id="password-field">Staff passphrase')
     .replace('<button>Sign in','<button disabled>Sign in');
   if (name === 'staff-login.js') content = content
+    .replace("const form =",`// /staff served the signed-out page. Only check again if this browser has a vault.
+import('/offline/offline-store.js').then(async({storage})=>{
+ if(!await storage('get','settings'))return;
+ const r=await fetch('/api/staff/me',{cache:'no-store'});
+ if(r.status===401)await storage('clear');
+}).catch(()=>{});
+const form =`)
     .replace("form.addEventListener",`let individualAccounts;
 fetch('/api/staff/sign-in-mode').then(response => {
   if (!response.ok) throw new Error();

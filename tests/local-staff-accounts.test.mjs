@@ -511,3 +511,140 @@ test('authorized Gallery cleanup retains live and archived photos, tombstones an
  assert.equal((await request('/api/staff/cleanup',{method:'POST',cookie:freshCookie})).status,200);
  assert.deepEqual(removed,['old','orphan','fresh']);
 });
+
+async function secured(t){
+ const f=await fixture(t,{uac:true}),{database,signIn,request}=f;
+ database.prepare('INSERT INTO staff_accounts(username,password_verifier,role) VALUES(?,?,?)').run('owner',hashStaffPassword(adminPassword),'administrator');
+ const cookie=session(await signIn('owner',adminPassword));
+ const admin=(url,method='GET',body)=>request('/api/staff/'+url,{cookie,method,body});
+ const save=(key,value,expectedRevision=0)=>admin('uac','PUT',{key,value,expectedRevision});
+ return {...f,admin,save};
+}
+
+test('both sessions lose every online read and write on reset, disable and permanent removal',async t=>{
+ const {database,request,signIn,admin,save}=await secured(t);
+ const username='worker',a='f'.repeat(32);
+ assert.equal((await admin('accounts','POST',{username,role:'editor',password:editorPassword})).status,201);
+ const change=(action,password)=>admin('accounts','PATCH',{username,action,password});
+ assert.equal((await change('retire')).status,409);
+ assert.equal((await save('user:worker',{overrides:{'offline.download':'allow','backup.export':'allow'},scope:{mode:'all',apartments:[]}})).status,200);
+ const sessions=async password=>Promise.all([1,2].map(async n=>session(await signIn(username,password,'device'+n))));
+ const blocked=async cookies=>{
+  for(const cookie of cookies){
+   for(const p of ['me','dashboard','uploads','drafts/'+a,'tours/'+a+'/manifest','tours/'+a+'/thumbnail','tours/'+a+'/images/living','offline','offline/'+a+'/manifest','offline/'+a+'/images/living']){
+    assert.equal((await request('/api/staff/'+p,{cookie})).status,401,p);
+   }
+   for(const p of ['apartments','photos','cleanup'])assert.equal((await request('/api/staff/'+p,{cookie,method:'POST',body:{}})).status,401);
+  }
+ };
+ const first=await sessions(editorPassword);
+ assert.equal((await change('reset',replacementPassword)).status,200);
+ await blocked(first);
+ const second=await sessions(replacementPassword);
+ assert.equal((await change('disable')).status,200);
+ await blocked(second);
+ assert.equal((await change('enable')).status,200);
+ await blocked(second);
+ const third=await sessions(replacementPassword);
+ assert.equal((await change('disable')).status,200);
+ assert.equal((await change('retire')).status,200);
+ await blocked(third);
+ assert.equal((await change('enable')).status,409);
+ assert.equal((await change('reset',editorPassword)).status,409);
+ assert.equal((await admin('accounts','POST',{username,role:'editor',password:editorPassword})).status,409);
+ assert.equal(database.prepare("SELECT count(*) n FROM staff_sessions WHERE username='worker'").get().n,0);
+ assert.equal(database.prepare("SELECT password_verifier FROM staff_accounts WHERE username='worker'").get().password_verifier,'');
+ for(const action of ['reset','disable','enable','retire'])assert.ok(database.prepare("SELECT 1 FROM activity_history WHERE actor='owner' AND resource='worker' AND status=200 AND action=?").get('staff.accounts.'+action));
+});
+
+test('policy changes deny all offline routes and invalidate older download grants',async t=>{
+ const {admin,save,database}=await secured(t),a='a'.repeat(32);
+ const tour=JSON.parse(await readFile(new URL('../cloudflare/sample.json',import.meta.url)));
+ database.prepare('INSERT INTO versions VALUES(?,1,?,?,?,0)').run(a,tour.title,JSON.stringify(tour),'{}');
+ const manifest='offline/'+a+'/manifest';
+ const original=await (await admin(manifest)).json();
+ assert.equal((await save('site:offline',{hours:25})).status,400);
+ assert.equal((await save('site:offline',{hours:1})).status,200);
+ const limited=await (await admin(manifest)).json();
+ assert.notEqual(original.policyStamp,limited.policyStamp);
+ assert.equal(limited.expires,Date.now()+3600000);
+ assert.equal((await save('site:offline',{hours:0},1)).status,200);
+ for(const url of ['offline',manifest,'offline/'+a+'/images/living?revision=1'])assert.equal((await admin(url)).status,403);
+ assert.equal((await save('site:offline',{hours:24},1)).status,409);
+ assert.equal((await admin('offline')).status,403);
+});
+
+test('removal, hold, shared photo, replaced revision, grace, interrupted KV deletion and retry',async t=>{
+ const {admin,save,database:d,env}=await secured(t),a='a'.repeat(32),b='b'.repeat(32),day=86400000;
+ const media=new Set(['shared','previous','young','removed']);
+ for(const photo of media){
+  d.prepare('INSERT INTO photos VALUES(?,50,1)').run(photo);
+  d.prepare('INSERT INTO photo_age VALUES(?,?)').run(photo,Date.now()-day*(photo==='young'?2:5));
+  d.prepare("INSERT INTO photo_ownership VALUES(?,'owner')").run(photo);
+ }
+ const version=(id,seq,images)=>d.prepare('INSERT INTO versions VALUES(?,?,?, ?,?,?)').run(id,seq,'Synthetic','{}',JSON.stringify(images),Number.MAX_SAFE_INTEGER);
+ version(a,1,{a:'removed',b:'shared'});version(b,1,{a:'previous'});version(b,2,{a:'shared'});
+ const remove=()=>admin('apartments/'+a,'PATCH',{action:'remove',expectedVersion:1});
+ const clean=()=>admin('cleanup','POST',{}),report=async()=>(await admin('cleanup')).json();
+ assert.equal((await save('site:retention',{hold:true,days:3})).status,200);
+ assert.equal((await remove()).status,409);assert.equal((await clean()).status,409);
+ assert.equal((await save('site:retention',{hold:false,days:3},1)).status,200);
+ assert.equal((await remove()).status,200);
+ assert.equal((await admin('drafts/'+a)).status,404);
+ assert.equal((await admin('tours/'+a+'/manifest')).status,404);
+ assert.equal((await admin('offline/'+a+'/manifest')).status,404);
+ assert.equal((await report()).removed[0].pending,1);
+ let lost=true;
+ env.PHOTOS={delete:async id=>{media.delete(id);if(lost){lost=false;throw Error('lost response');}}};
+ assert.equal((await clean()).status,503);
+ assert.equal((await report()).eligible,2);
+ assert.equal((await clean()).status,200);
+ assert.deepEqual([...media],['shared','young']);
+ const result=await report();
+ assert.equal(result.pending,0);assert.equal(result.removed[0].pending,0);
+ assert.equal(result.unused,1);assert.equal(result.eligible,0);
+ assert.equal(d.prepare('SELECT count(*) n FROM photo_ownership').get().n,1);
+ assert.equal(d.prepare("SELECT count(*) n FROM activity_history WHERE action='storage.cleanup' AND status=503").get().n,1);
+ assert.deepEqual(await (await clean()).json(),{versions:0,photos:0});
+});
+
+test('an upload receipt cannot restore access to a removed or reassigned tour',async t=>{
+ const {database:d,admin,save,request,signIn}=await secured(t),a='a'.repeat(32);
+ const tour=JSON.parse(await readFile(new URL('../cloudflare/sample.json',import.meta.url)));
+ const photos=Object.fromEntries(tour.rooms.map((r,i)=>[r.id,String(i+1).repeat(32)]));
+ await admin('accounts','POST',{username:'staff',role:'editor',password:editorPassword});
+ await save('user:staff',{overrides:{'apartment.create':'allow'},scope:{mode:'selected',apartments:[]}});
+ const cookie=session(await signIn('staff',editorPassword));
+ for(const photo of Object.values(photos)){
+  d.prepare('INSERT INTO photos VALUES(?,50,1)').run(photo);
+  d.prepare("INSERT INTO photo_ownership VALUES(?,'staff')").run(photo);
+ }
+ d.prepare('INSERT INTO versions VALUES(?,1,?,?,?,0)').run(a,tour.title,JSON.stringify(tour),JSON.stringify(photos));
+ const reuse=()=>request('/api/staff/apartments',{method:'POST',cookie,body:{tour,photos}});
+ assert.equal((await reuse()).status,403);
+ await admin('apartments/'+a,'PATCH',{action:'remove',expectedVersion:1});
+ assert.equal((await reuse()).status,403);
+ assert.equal((await admin('cleanup','POST',{})).status,200);
+ assert.equal((await reuse()).status,403);
+});
+
+test('archive, private restore and removal deny a previously authorized guest and retain unrelated tours',async t=>{
+ const {admin,request,database:d}=await secured(t),id='a'.repeat(32),b='b'.repeat(32),share='1'.repeat(32);
+ const tour=JSON.parse(await readFile(new URL('../cloudflare/sample.json',import.meta.url)));
+ for(const apt of [id,b])d.prepare("INSERT INTO versions VALUES(?,1,?,?,?,0)").run(apt,tour.title,JSON.stringify(tour),'{}');
+ const token='z'.repeat(43),cookie='kv_guest='+token;
+ d.prepare("INSERT INTO shares VALUES(?,?,?,?,?,1,NULL)").run(share,'token','salt','verifier',Date.now()+3600000);
+ d.prepare("INSERT INTO sessions VALUES(?,?,?,1)").run(digest(token),Date.now()+3600000,share);
+ for(const apt of [id,b])d.prepare('INSERT INTO permissions VALUES(?,?)').run(share,apt);
+ const list=async()=>{const r=await request('/api/guest/catalog',{cookie});assert.equal(r.status,200);return (await r.json()).map(x=>x.id).sort();};
+ assert.deepEqual(await list(),[id,b]);
+ for(const action of ['archive','restore','remove']){
+  assert.equal((await admin('apartments/'+id,'PATCH',{action,expectedVersion:1})).status,200);
+  assert.deepEqual(await list(),[b]);
+  for(const p of ['manifest','thumbnail','images/living'])assert.equal((await request('/api/guest/tours/'+id+'/'+p,{cookie})).status,404);
+  if(action==='archive')assert.equal((await admin('offline/'+id+'/manifest')).status,404);
+ }
+ assert.equal((await admin('cleanup','POST',{})).status,200);
+ assert.equal((await admin('tours/'+id+'/thumbnail')).status,404);
+ assert.deepEqual(await list(),[b]);
+});

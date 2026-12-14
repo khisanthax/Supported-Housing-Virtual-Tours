@@ -191,6 +191,7 @@ try {
   const legacyBytes=Buffer.concat([cleanSource.subarray(0,2),Buffer.from([255,254,0,marker.length+2]),marker,cleanSource.subarray(2)]);
   await site.writeImage(legacyKey,legacyBytes);
   await site.query('UPDATE photos SET bytes=? WHERE id=?',[legacyBytes.length,legacyKey]);
+  await expect(first,origin,'/api/staff/accounts',201,{method:'POST',cookie,body:{username:'former-owner',role:'administrator',password}});
   const savedAudit=await site.query('SELECT * FROM access_history');
   await prepare(site.db); // Same release reapplied to existing records.
   assert.equal((await expect(first,origin,'/setup',303)).headers.get('Location'),'/staff');
@@ -219,12 +220,13 @@ try {
   }},options);
   assert.ok(receipt.restoreVerified && checkedPause);
   assert.equal(receipt.images,Object.keys(photos).length);
-  const recovery={path:backup,privateKey:pair.privateKey.export({format:'jwk'}),expectedDigest:receipt.sha256};
+  const recovery={reviewer:admin,path:backup,privateKey:pair.privateKey.export({format:'jwk'}),expectedDigest:receipt.sha256};
   // Restore on the matching schema. A failed write leaves the new URL closed;
   // the same backup can resume without deleting successfully transferred data.
   await assert.rejects(restore(target,recovery),/same reviewed database schema/);
   await target.query('CREATE INDEX IF NOT EXISTS synthetic_updated_index ON photos(ready)');
   await assert.rejects(restore(target,{...recovery,expectedDigest:'f'.repeat(64)}),/SHA-256/);
+  for(const reviewer of [undefined,'synthetic-editor','missing'])await assert.rejects(restore(target,{...recovery,reviewer}),/LT360_RESTORE_ADMIN/);
   const wrongKey=generateKeyPairSync('rsa',{modulusLength:3072}).privateKey.export({format:'jwk'});
   await assert.rejects(restore(target,{...recovery,privateKey:wrongKey}));
   assert.equal((await target.query('SELECT count(*) n FROM official_restore'))[0].n,0);
@@ -246,7 +248,10 @@ try {
   assert.ok(delayed.size>0);
   await restore(target,recovery);
   await assert.rejects(restore({...target,readImage:async()=>Buffer.from('wrong namespace')},recovery),/does not match the archive image storage/);
-  for(const table of ['permissions','staff_accounts','uac_policy'])
+  const accounts=site=>site.query('SELECT * FROM staff_accounts ORDER BY username');
+  const expectedAccounts=(await accounts(site)).map(a=>a.username===admin?a:{...a,disabled:1,revision:a.revision+1});
+  assert.ok(JSON.stringify(await accounts(target))===JSON.stringify(expectedAccounts),'Only the named reviewer should remain enabled, with verifiers intact.');
+  for(const table of ['permissions','uac_policy'])
     assert.deepEqual(await target.query('SELECT * FROM '+table+' ORDER BY rowid'),await site.query('SELECT * FROM '+table+' ORDER BY rowid'));
   assert.deepEqual(await target.query('SELECT * FROM access_history'),savedAudit);
   for(const id of Object.values(photos))assert.deepEqual(await target.readImage(id),id===legacyKey?cleanSource:await site.readImage(id));
@@ -257,7 +262,9 @@ try {
   await expect(second,restoredOrigin,'/api/official/enroll',409,{method:'POST',body:{code:otherCode,username:'cannot-reset',password}});
   assert.ok((await target.query('SELECT available FROM versions')).every(r=>r.available===Number.MAX_SAFE_INTEGER));
   await expect(second,restoredOrigin,'/api/guest/unlock',401,{method:'POST',body:invitation});
-  assert.equal((await target.query('SELECT count(*) n FROM staff_accounts'))[0].n,2);
+  assert.equal((await target.query('SELECT count(*) n FROM staff_accounts'))[0].n,3);
+  await expect(second,restoredOrigin,'/api/staff/sign-in',401,{method:'POST',body:{username:'former-owner',password}});
+  await expect(second,restoredOrigin,'/api/staff/sign-in',401,{method:'POST',body:{username:'synthetic-editor',password:'Synthetic editor test password'}});
   // Model a rollback to an older upload, with distinct D1 and KV on the newer version.
   const account='1'.repeat(32);
   const older='00000000-0000-0000-0000-000000000012';
