@@ -1,5 +1,7 @@
 # Limited LevelTwo360 agency pilot
 
+**Review build.** Use fake rooms. In Manage staff accounts open **Permissions, device rules and access history → Device and storage**. Set offline hours to 0 until IT approves the phones. Try disabling a test user on two browsers. Check cleanup twice. A full restore must leave only the approved reviewer active.
+
 ## First day with your test site
 
 1. Ask your agency to name a site owner, an Administrator, and a backup contact. Use made-up rooms for these steps.

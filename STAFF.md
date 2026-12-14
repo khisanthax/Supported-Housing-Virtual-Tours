@@ -1,5 +1,7 @@
 # Staff editor and guest sharing
 
+**Agency update in review.** To end access, choose **Manage staff accounts → Disable account**. Resetting a password also ends old sessions. For a permanent exit, disable first, then choose **Remove a disabled account for good**. Keep a second active Administrator. Check **Permissions, device rules and access history → Access History**. Revoke guest links separately. See [lost device](docs/compliance/lost-device.md) and [removal and exit](docs/compliance/disposal.md).
+
 New Staff users start with no assigned units. Ask an Administrator to pick your units. Sharing, backup, and offline use need extra rights. Check every room and label before you publish.
 
 Open /staff on your approved pilot URL. Direct links to the editor also open staff sign-in if the session has ended. This deployment is a synthetic pilot.
@@ -99,7 +101,7 @@ The English BIP-39 list contains 2,048 words with distinct first four characters
 
 D1 stores versioned manifests, room names, arrow positions, JPEG references, visibility, guest permissions, and session state. The existing private KV namespace stores JPEG bytes under immutable keys. A failed upload or a conflicting draft save cannot replace a published version. The Worker enforces a 400 MB pilot reservation ceiling and an 800-upload daily budget before writing to KV. Other workloads can consume the account's quota, which Cloudflare enforces separately. [KV limits](https://developers.cloudflare.com/kv/platform/limits/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
 
-Export **.shtour** from the editor or catalog to back up the latest draft and its images. Import creates or replaces a private draft. Blank apartments, unplaced stitches and explicitly missing images are supported by current backups. Older completed packages still import; older application versions may not read these incomplete packages. Share links, login credentials, and publication state are outside the portable package. **Clean up unused storage** prunes a bounded batch of superseded versions and deletes unreferenced JPEGs older than 24 hours. The current draft, current publication, and warming publications are retained. Run cleanup again to process another batch.
+Export **.shtour** from the editor or catalog to back up the latest draft and its images. Import creates or replaces a private draft. Blank apartments, unplaced stitches and explicitly missing images are supported by current backups. Older completed packages still import; older application versions may not read these incomplete packages. Share links, login credentials, and publication state are outside the portable package. **Clean up unused storage** prunes a bounded batch of superseded versions and deletes unused JPEGs older than the site limit (one day by default, from upload). The current draft, current publication, and warming publications are retained. Run cleanup again to process another batch.
 
 See LOGBOOK.md for verification history and outstanding checks.
 

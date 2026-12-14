@@ -1,5 +1,7 @@
 # Verification record
 
+**14 December 2026.** [PR #59 verification](security-verification.md) adds local browser and recovery evidence. Historical hosted results below apply only to the versions named.
+
 **Phase 2 review.** The original audit below describes earlier revisions. Use the [agency safety check](agency-packet.md) and [current technical evidence](evidence.md#phase-2-verification) for the remediation branch.
 
 **30 November 2026.** Fresh worktree of the project pilot candidate, initially `bc9d2b6`, reconciled through `49abc09` to `e42e4f88577be50a01f9092d1b9b9a02040a9d40` during the audit. The last delta affects installation recovery and its tests, guide and historical evidence. Separate fresh checkout of the publicly distributed agency template `774273166e49846c6a2e06dd1b00a35a824a93a4`. Windows, Node 24.12.0, npm 11.6.2. Inspected tracked source, SQL, bindings, build/deploy flows, dependency manifests, tests, feature guides, current roadmap and logbook. Read public official legal sources and provider/framework publications. No live service, client data, account console, credential store or existing local application database was inspected. No production code or settings changed.

@@ -1,5 +1,7 @@
 # LevelTwo360 deployment roadmap
 
+**14 December 2026 · PR #59 on #58.** Local session, offline withdrawal, cleanup and full recovery checks passed. No release or site changes. Next obtain independent review, test the exact authorized build on isolated hosted storage and agency hardware, then complete G01–G06. Keep offline rights off for the initial real pilot. [Evidence and limitations](docs/compliance/security-verification.md).
+
 **Phase 2.** Use the [six agency gates](docs/compliance/agency-packet.md). The old public template is on hold for real data. The private candidate passed synthetic local and hosted checks. The owner must approve the revision before an agency installs it. The Help Hub stays inactive.
 
 ## New York agency privacy and security review · 30 November 2026

@@ -1,5 +1,17 @@
 # Development log
 
+## 2026-12-14 – Security evidence and operator handoff, draft PR #59
+
+Implementation d9a0a61 on e6035bc (PR #58). Updated recovery comparison to verify only the approved reviewer stays active with intact verifiers. Recovery refuses a missing, Staff or unknown reviewer. Corrected the sign-in page to check for a saved vault before an extra status request after the enrollment browser test timed out. Re-tested using synthetic data only.
+
+- npm test passed 129/129. Archive, private restore and removal kept unrelated guest access intact. Operator recovery cannot reactivate retired names.
+- npm run test:official -- --browser passed local setup at 390 px, encrypted full restore with interruption and retry, owner-only access, isolation, update and rollback.
+- node official/device-acceptance.mjs passed, including a rule change against an installed copy, simulated expiration, sign-out, real Gallery cleanup controls and Administrator switch. This was Chromium against local Miniflare. No physical phone, live site or wipe.
+- GitHub Actions 49371977225 and 49372050796 both passed test and local-browser on d9a0a61. Reviewed the changes against the installer branch and checked the one-page PDF visually. Self-review only.
+- Updated STAFF.md, OFFLINE.md, BACKUPS.md, DEPLOYMENT-ROADMAP.md, official guides and docs/compliance. See security-verification.md, lost-device.md, disposal.md and IT-reference.pdf in that folder. Cleanup is manual and site-wide. The hold does not replace preservation. A device without a signal can still use unexpired downloads. Provider copies and exports can survive.
+- Next obtain independent review and owner authorization for isolated hosted verification. Check the physical device, storage and recovery procedures with the agency before G01–G06 sign-off. Synthetic review only. No release, billing, production, template, Help Hub or installation changes.
+
+
 ## 2026-12-14 – Isolated revocation, cleanup and device checks
 
 128/128 Node tests passed. New local-staff-accounts cases verify two-session resets, disabling, retirement, protected reads and writes, grants, upload reuse, hold, orphan and shared media, interrupted KV deletion, retry and cleanup reporting. official/device-acceptance.mjs ran the bundled app in Miniflare and two Chromium contexts. Moved clock setup ahead of timers and opened the collapsed storage panel in the harness. Observed actual offline reload and passphrase unlock, idle lock with a simulated clock, 401 online while the disconnected copy stayed usable, clearance on return, Gallery cleanup and site-wide off. Earlier local official installer and recovery test passed. Review then found restored staff grants and operator reset of retired names needed tighter checks. Added a named restore reviewer in official/maintenance.mjs and guarded the recovery tool. Next run the revised recovery tests. No live deployment or device wipe.

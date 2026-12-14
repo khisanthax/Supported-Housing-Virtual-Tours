@@ -16,7 +16,7 @@
 
 **What does encryption cover?** The provider documents D1 and KV storage encryption. Hosted staff offline downloads and modern apartment and installation backups use encryption. Local Only stores editable projects in a browser profile relying on device controls. Mail, screenshots, legacy packages, diagnostic ZIPs and filenames require separate protection. [Inventory](inventory.md)
 
-**Does deleting a tour erase it everywhere?** Remove withdraws the tour. Cleanup must run after the grace period for eligible unreferenced media. The reviewed Gallery cleanup action failed. An authorized operator procedure worked on disposable data. Audit rows, external copies, old backups and provider restoration windows need separate handling. [Retention policy](retention.md)
+**Does deleting a tour erase it everywhere?** Remove withdraws the tour. Cleanup must run after the grace period for eligible unreferenced media. The original Gallery failure was repaired. Check storage after every batch. See [removal and exit](disposal.md). Audit rows, external copies, old backups and provider restoration windows need separate handling. [Retention policy](retention.md)
 
 **Does the developer get our photos or diagnostic logs?** Agency-owned hosting does not automatically send apartments to the publisher in the reviewed configuration. A manual support export, screen share, added support feature or centrally operated deployment changes the recipients. Confirm actual providers and effective bindings before launch.
 
