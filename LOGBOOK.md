@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-12-15 – PR #62 unpublished package and migration checks
+
+617c736 implementation, installer documentation fixes 6599228 and 96c8cd8. The pinned public copy omits a pilot link. Moving the new rollback safeguard into the recovery section resolved both documentation conflicts. Built a local unpublished review package at 96c8cd8. Offline dependency install, notices and generated-asset checks, migrations, initial owner authentication, second-Administrator shortcut, restore with mandatory operator handoff, separate storage, compatible rollback and all three device/onboarding browser runs passed. No change to the public installation.
+
+GitHub push 49611498518 and pull_request 49611559112 passed the test job but failed the browser job at the final Local Only migration fixture. The fixture inserted an Administrator session without proof. Replaced that shortcut in local/migration-test.mjs with a real browser password, enrollment and code confirmation using the test authenticator. Corrected an ambiguous selector to select the exact button. All 22 Local Only browser checks passed with zero browser errors. Migration then passed with identical tour and JPEG bytes, a private new draft and no guest share. Local Only application code is unchanged. Recheck the new head in CI. Pending independent review, owner-authorized hosted performance checks, real authenticator scanning, manual key and device/print checks. No public release or deployment.
+
 ## 2026-12-15 – Draft PR #62, implementation 617c736
 
 Stacked on #61. All 140 tests passed again after the disabled-account recovery and operator fixes. The existing synthetic Worker probe passed upload, guest sharing, expiry, revocation, offline scope and archive tests. The disposable probe wrapper initially stalled at shutdown, then tried to read an intentionally rejected oversized request. Draining normal responses and cancelling the 413 body allowed a clean exit. First unpublished package build stopped on differing rollback wording in official/README.md. Preserved the pinned template’s wording and added the MFA rollback warning to its own section. Next repeat local packaging, inspect GitHub Actions and record outstanding checks. No publication.
