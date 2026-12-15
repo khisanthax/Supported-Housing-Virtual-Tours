@@ -64,7 +64,11 @@ try {
  await call('official/enroll',200,{username:'owner',password,code});
  const admin=(await call('staff/sign-in',200,{username:'owner',password})).headers.get('set-cookie').split(';')[0];
  const account=action=>call('staff/accounts',200,{username:'tester',action},admin,'PATCH');
- await call('staff/accounts',201,{username:'tester',password,role:'editor'},admin);
+ const onboarding=process.argv.find(a=>a.startsWith('--onboard='))?.split('=')[1];
+ if (!onboarding) {
+  const issued=await call('staff/accounts',201,{username:'tester',role:'editor'},admin);
+  await call('staff/sign-in',200,{username:'tester',password:(await issued.json()).temporaryPassword,newPassword:password,confirmation:password});
+ }
  const tour=JSON.parse(await readFile(join(root,'cloudflare/sample.json'),'utf8')),photos={};
  for(const room of tour.rooms){
   const bytes=await readFile(join(root,'cloudflare/sample-images',room.id+'.jpg'));
@@ -72,7 +76,7 @@ try {
  }
  const {id}=await(await call('staff/apartments',201,{tour,photos},admin)).json();
  const policy=(apartments,expectedRevision)=>call('staff/uac',200,{key:'user:tester',value:{scope:{mode:'selected',apartments},overrides:{'offline.download':'allow','backup.export':'allow'}},expectedRevision},admin,'PUT');
- await policy([id],0);
+ if(!onboarding)await policy([id],0);
  const errors=[];
  server=createServer(async(req,res)=>{
   try{
@@ -98,97 +102,166 @@ try {
   await p.locator('.gallery-card').first().waitFor();
   return p;
  }
- const a=await open('tester'),b=await open('tester');
- const status=(p,url)=>p.evaluate(async url=>(await fetch('/api/staff/'+url)).status,url);
- assert.equal(await status(b,'accounts'),403);
- assert.equal(await status(b,'drafts/'+id),200);
- const unlock=async()=>{
-  await a.locator('#offline-pass').fill('Synthetic device passphrase only');
-  await a.locator('#offline-unlock-button').click();
-  await a.locator('#offline-library').waitFor();
- };
- async function download(){
-  await a.locator('input[value="'+id+'"]').check();
-  await a.getByRole('button',{name:'Download selected',exact:true}).click();
-  await a.getByText('Download verified. Ready Offline.',{exact:true}).waitFor();
+ if (onboarding) {
+  assert.ok(['editor','administrator'].includes(onboarding));
+  const owner=await open('owner');
+  const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  phone.setDefaultTimeout(12000);
+  phone.on('pageerror',e=>errors.push(e.message));
+  // Exercise the copy control without putting test credentials on the host clipboard.
+  await owner.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{
+    value:{writeText:async text=>{window.copied=text;}}
+  }));
+  await owner.locator('#staff-accounts').click();
+  await owner.locator('#create [name=username]').fill('tester');
+  await owner.locator('#create [name=role]').selectOption(onboarding);
+  await owner.locator('#create button').click();
+  async function receipt(){
+    await owner.locator('#receipt').waitFor();
+    const value=await owner.locator('#one-time').textContent();
+    assert.ok(value && value.length===35);
+    await owner.locator('#copy-temp').click();
+    await owner.getByText(/Copied\. Share/).waitFor();
+    assert.ok(await owner.evaluate(s=>{const ok=window.copied===s;delete window.copied;return ok;},value));
+    await owner.locator('#dismiss').click();
+    assert.equal(await owner.locator('#one-time').textContent(),'');
+    return value;
+  }
+  const temp=await receipt();
+  await owner.reload();
+  await owner.getByText(/tester.*Needs a private password/).waitFor();
+  assert.ok(!(await owner.content()).includes(temp));
+  const signIn=async pass=>{
+    await phone.goto(site+'/staff');
+    await phone.locator('#sign-in [name=username]').fill('tester');
+    await phone.locator('[name=passphrase]').fill(pass);
+    await phone.locator('#sign-in button').click();
+    await phone.locator('#choose').waitFor();
+    assert.equal(await phone.evaluate(async()=> (await fetch('/api/staff/me')).status),401);
+    assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  };
+  const finish=async pw=>{
+    await phone.locator('#choose [name=newPassword]').fill(pw);
+    await phone.locator('#choose [name=confirmation]').fill(pw);
+    await phone.getByRole('button',{name:'Save and sign in'}).click();
+    await phone.locator('#change-password').waitFor();
+    assert.equal(await phone.evaluate(async()=> (await fetch('/api/staff/accounts')).status),onboarding==='administrator'?200:403);
+  };
+  const fresh=()=>randomBytes(20).toString('hex');
+  const chosen=fresh(),again=fresh();
+  await signIn(temp);
+  await signIn(temp); // Abandon the first challenge and start over.
+  await finish(chosen);
+  await phone.locator('#change-password').click();
+  await phone.locator('#personal [name=password]').fill(chosen);
+  await phone.locator('#personal [name=newPassword]').fill(again);
+  await phone.locator('#personal [name=confirmation]').fill(again);
+  await phone.getByRole('button',{name:'Save password'}).click();
+  await phone.getByText(/Password saved/).waitFor();
+  assert.equal(await phone.evaluate(async()=> (await fetch('/api/staff/me')).status),200);
+  owner.once('dialog',d=>d.accept());
+  await owner.locator('#manage button').click();
+  const replacement=await receipt();
+  assert.ok(replacement!==temp);
+  assert.equal(await phone.evaluate(async()=> (await fetch('/api/staff/me')).status),401);
+  await signIn(replacement);
+  await finish(fresh());
+  assert.ok(await phone.evaluate(()=>localStorage.length===0 && sessionStorage.length===0));
+  assert.deepEqual(errors,[]);
+  console.log('PASS',onboarding,'desktop issuance, simulated copy, mobile restart, private password, self-change, reset and access');
+ } else {
+  const a=await open('tester'),b=await open('tester');
+  const status=(p,url)=>p.evaluate(async url=>(await fetch('/api/staff/'+url)).status,url);
+  assert.equal(await status(b,'accounts'),403);
+  assert.equal(await status(b,'drafts/'+id),200);
+  const unlock=async()=>{
+   await a.locator('#offline-pass').fill('Synthetic device passphrase only');
+   await a.locator('#offline-unlock-button').click();
+   await a.locator('#offline-library').waitFor();
+  };
+  async function download(){
+   await a.locator('input[value="'+id+'"]').check();
+   await a.getByRole('button',{name:'Download selected',exact:true}).click();
+   await a.getByText('Download verified. Ready Offline.',{exact:true}).waitFor();
+  }
+  const check=()=>a.evaluate(()=>window.dispatchEvent(new Event('online')));
+  const empty=()=>a.waitForFunction(async()=>!(await (await import('/offline/offline-store.js')).storage('getAll')).some(r=>r.id));
+  await a.clock.install();
+  await a.goto(site+'/offline/');
+  await unlock();await download();
+  const vault=await a.evaluate(async id=>{
+   const store=await import('/offline/offline-store.js'),r=await store.storage('get',id);
+   return [Object.values(r.images).every(img=>img.ciphertext instanceof Blob),r.manifest.ciphertext instanceof Blob,
+     !JSON.stringify(r).includes('Willow'),(await Promise.all((await caches.keys()).map(async k=>(await(await caches.open(k)).keys()).every(r=>new URL(r.url).pathname.startsWith('/offline/'))))).every(Boolean)];
+  },id);
+  assert.deepEqual(vault,[true,true,true,true]);
+  console.log('PASS two isolated logins, staff role, encrypted images and manifest, shell-only cache');
+  // Rotate the site rule while this package is installed. A new grant must
+  // never extend the life of the old copy.
+  await call('staff/uac',200,{key:'site:offline',value:{hours:1},expectedRevision:0},admin,'PUT');
+  await check();await empty();
+  await a.locator('#offline-unlock').waitFor();
+  await unlock();await download();
+  await policy([],1);
+  assert.equal(await status(b,'drafts/'+id),403);
+  await check();await empty();
+  await policy([id],2);await check();await download();
+  await a.context().setOffline(true);
+  await a.reload();
+  await a.getByText('Offline',{exact:true}).waitFor();
+  await unlock();
+  await a.getByRole('button',{name:'Open '+tour.title}).click();
+  await a.locator('#room-tabs button').first().waitFor();
+  await a.clock.fastForward(301000);
+  await a.locator('#offline-unlock').waitFor();
+  assert.equal(await a.locator('#room-tabs button').count(),0);
+  await account('disable');
+  for(const url of ['dashboard','drafts/'+id,'offline','tours/'+id+'/manifest','tours/'+id+'/images/living'])assert.equal(await status(b,url),401);
+  await unlock();
+  await a.getByRole('button',{name:'Open '+tour.title}).click();
+  await a.locator('#room-tabs button').first().waitFor();
+  console.log('PASS scope withdrawal, offline reload, idle lock, disconnected copy usable while server refuses access');
+  await a.context().setOffline(false);
+  await check();await empty();
+  await a.getByText('Online · Staff sign-in required',{exact:true}).waitFor();
+  assert.equal(await a.locator('#room-tabs button').count(),0);
+  await account('enable');
+  for(const p of [a,b])assert.equal(await status(p,'dashboard'),401);
+  const c=await open('tester');
+  await c.goto(site+'/offline/');
+  await c.locator('#offline-pass').fill('Temporary offline test passphrase');
+  await c.locator('#offline-unlock-button').click();
+  await c.locator('input[value="'+id+'"]').check();
+  await c.getByRole('button',{name:'Download selected',exact:true}).click();
+  await c.getByText('Download verified. Ready Offline.',{exact:true}).waitFor();
+  await c.context().setOffline(true);
+  await c.evaluate(()=>{const now=Date.now();Date.now=()=>now+3700000;});
+  await c.locator('#offline-lock').click();
+  await c.locator('#offline-pass').fill('Temporary offline test passphrase');
+  await c.locator('#offline-unlock-button').click();
+  await c.locator('#offline-library').waitFor();
+  assert.equal(await c.locator('#offline-saved li').count(),0);
+  await c.context().setOffline(false);
+  await c.goto(site+'/staff');
+  await c.locator('#sign-out').click();
+  await c.locator('#sign-in').waitFor();
+  assert.equal(await c.evaluate(async()=> (await(await import('/offline/offline-store.js')).storage('getAll')).length),0);
+  console.log('PASS policy rotation, expired package purge and sign-out');
+  const owner=await open('owner');
+  owner.on('dialog',d=>d.accept());
+  await owner.getByText('Backups and storage',{exact:true}).click();
+  await owner.locator('#cleanup').click();
+  await owner.locator('#message').filter({hasText:'This batch erased'}).waitFor();
+  await owner.locator('#staff-accounts').click();
+  await owner.locator('a[href="/staff/uac"]').first().click();
+  await owner.getByText('Device and storage',{exact:true}).click();
+  await owner.getByLabel(/Offline hours/).fill('0');
+  await owner.getByText('Save offline limit',{exact:true}).click();
+  await owner.getByText(/Permissions saved/).waitFor();
+  assert.equal(await status(owner,'offline'),403);
+  assert.deepEqual(errors,[]);
+  console.log('PASS reconnect purge, old sessions still denied, Gallery cleanup, site offline switch');
  }
- const check=()=>a.evaluate(()=>window.dispatchEvent(new Event('online')));
- const empty=()=>a.waitForFunction(async()=>!(await (await import('/offline/offline-store.js')).storage('getAll')).some(r=>r.id));
- await a.clock.install();
- await a.goto(site+'/offline/');
- await unlock();await download();
- const vault=await a.evaluate(async id=>{
-  const store=await import('/offline/offline-store.js'),r=await store.storage('get',id);
-  return [Object.values(r.images).every(img=>img.ciphertext instanceof Blob),r.manifest.ciphertext instanceof Blob,
-    !JSON.stringify(r).includes('Willow'),(await Promise.all((await caches.keys()).map(async k=>(await(await caches.open(k)).keys()).every(r=>new URL(r.url).pathname.startsWith('/offline/'))))).every(Boolean)];
- },id);
- assert.deepEqual(vault,[true,true,true,true]);
- console.log('PASS two isolated logins, staff role, encrypted images and manifest, shell-only cache');
- // Rotate the site rule while this package is installed. A new grant must
- // never extend the life of the old copy.
- await call('staff/uac',200,{key:'site:offline',value:{hours:1},expectedRevision:0},admin,'PUT');
- await check();await empty();
- await a.locator('#offline-unlock').waitFor();
- await unlock();await download();
- await policy([],1);
- assert.equal(await status(b,'drafts/'+id),403);
- await check();await empty();
- await policy([id],2);await check();await download();
- await a.context().setOffline(true);
- await a.reload();
- await a.getByText('Offline',{exact:true}).waitFor();
- await unlock();
- await a.getByRole('button',{name:'Open '+tour.title}).click();
- await a.locator('#room-tabs button').first().waitFor();
- await a.clock.fastForward(301000);
- await a.locator('#offline-unlock').waitFor();
- assert.equal(await a.locator('#room-tabs button').count(),0);
- await account('disable');
- for(const url of ['dashboard','drafts/'+id,'offline','tours/'+id+'/manifest','tours/'+id+'/images/living'])assert.equal(await status(b,url),401);
- await unlock();
- await a.getByRole('button',{name:'Open '+tour.title}).click();
- await a.locator('#room-tabs button').first().waitFor();
- console.log('PASS scope withdrawal, offline reload, idle lock, disconnected copy usable while server refuses access');
- await a.context().setOffline(false);
- await check();await empty();
- await a.getByText('Online · Staff sign-in required',{exact:true}).waitFor();
- assert.equal(await a.locator('#room-tabs button').count(),0);
- await account('enable');
- for(const p of [a,b])assert.equal(await status(p,'dashboard'),401);
- const c=await open('tester');
- await c.goto(site+'/offline/');
- await c.locator('#offline-pass').fill('Temporary offline test passphrase');
- await c.locator('#offline-unlock-button').click();
- await c.locator('input[value="'+id+'"]').check();
- await c.getByRole('button',{name:'Download selected',exact:true}).click();
- await c.getByText('Download verified. Ready Offline.',{exact:true}).waitFor();
- await c.context().setOffline(true);
- await c.evaluate(()=>{const now=Date.now();Date.now=()=>now+3700000;});
- await c.locator('#offline-lock').click();
- await c.locator('#offline-pass').fill('Temporary offline test passphrase');
- await c.locator('#offline-unlock-button').click();
- await c.locator('#offline-library').waitFor();
- assert.equal(await c.locator('#offline-saved li').count(),0);
- await c.context().setOffline(false);
- await c.goto(site+'/staff');
- await c.locator('#sign-out').click();
- await c.locator('#sign-in').waitFor();
- assert.equal(await c.evaluate(async()=> (await(await import('/offline/offline-store.js')).storage('getAll')).length),0);
- console.log('PASS policy rotation, expired package purge and sign-out');
- const owner=await open('owner');
- owner.on('dialog',d=>d.accept());
- await owner.getByText('Backups and storage',{exact:true}).click();
- await owner.locator('#cleanup').click();
- await owner.locator('#message').filter({hasText:'This batch erased'}).waitFor();
- await owner.locator('#staff-accounts').click();
- await owner.locator('a[href="/staff/uac"]').first().click();
- await owner.getByText('Device and storage',{exact:true}).click();
- await owner.getByLabel(/Offline hours/).fill('0');
- await owner.getByText('Save offline limit',{exact:true}).click();
- await owner.getByText(/Permissions saved/).waitFor();
- assert.equal(await status(owner,'offline'),403);
- assert.deepEqual(errors,[]);
- console.log('PASS reconnect purge, old sessions still denied, Gallery cleanup, site offline switch');
 } finally {
  await browser?.close();server?.close();await mf?.dispose();
  await rm(path,{recursive:true,force:true});

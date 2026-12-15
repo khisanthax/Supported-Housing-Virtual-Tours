@@ -91,6 +91,12 @@ async function fixture(t, { uac = false } = {}) {
   return { database, env, binding, outbound, delegated, passwordWork, request, signIn };
 }
 
+async function finishPassword(request,username,receipt,newPassword,confirmation=newPassword) {
+  const {temporaryPassword:password}=await receipt.json();
+  assert.ok(password && receipt.headers.get('Cache-Control').includes('no-store'));
+  return request('/api/staff/sign-in',{method:'POST',ip:username,body:{username,password,newPassword,confirmation}});
+}
+
 function session(response) {
   assert.equal(response.status, 200);
   const header = response.headers.get('Set-Cookie');
@@ -207,7 +213,7 @@ test('cloud graph publication and offline downloads project explicit exclusions 
 
 test('private tour dispatch preserves ingress identity, rejects cross-origin writes and supports rollback',async t=>{
  const {env,request}=await fixture(t);let forwarded;
- env.STAFF_LOGIN={getByName(name){assert.equal(name,'tour-api-v2');return {fetch(r){forwarded=r;return new Response('{}');}};}};
+ env.STAFF_LOGIN={getByName(name){assert.equal(name,'tour-api-v3');return {fetch(r){forwarded=r;return new Response('{}');}};}};
  assert.equal((await request('/api/guest/unlock',{method:'POST',body:{},ip:'real-source',forwardedClient:'spoofed'})).status,200);
  assert.equal(forwarded.headers.get('X-Staff-Login-Client'),'real-source');
  forwarded=null;assert.equal((await request('/api/staff/apartments',{method:'POST',body:{},requestOrigin:'https://other.example'})).status,403);assert.equal(forwarded,null);
@@ -278,7 +284,7 @@ test('local staff accounts use private password operations and revoke sessions o
     .run('admin', verifier, 'administrator');
   const accounts = '/api/staff/accounts';
   const dashboard = '/api/staff/dashboard';
-  const create = (cookie, username = 'staff-editor', password = editorPassword) =>
+  const create = (cookie, username = 'staff-editor', password) =>
     request(accounts, { method: 'POST', cookie, body: { username, password, role: 'editor' } });
   const change = (cookie, action, extra) => request(accounts, {
     method: 'PATCH', cookie, body: { username: 'staff-editor', action, ...extra }
@@ -304,10 +310,11 @@ test('local staff accounts use private password operations and revoke sessions o
   assert.equal(delegated.at(-1), 'POST /api/staff/sign-in');
   assert.equal(passwordWork.at(-1), '/verify');
   assert.equal((await create(admin, 'staff-editor', 'too short')).status, 400);
-  assert.equal((await create(admin)).status, 201);
+  const issued=await create(admin);
+  assert.equal(issued.status,201);
   assert.equal(delegated.at(-1), 'POST /api/staff/accounts');
   assert.equal(passwordWork.at(-1), '/hash');
-  assert.equal((await create(admin, 'STAFF-EDITOR', replacementPassword)).status, 409);
+  assert.equal((await create(admin, 'STAFF-EDITOR')).status, 409);
   const list = await request(accounts, { cookie: admin });
   assert.equal(list.status, 200);
   const data = await list.json();
@@ -319,6 +326,7 @@ test('local staff accounts use private password operations and revoke sessions o
   const stored = database.prepare('SELECT password_verifier FROM staff_accounts WHERE username=?').get('staff-editor');
   assert.notEqual(stored.password_verifier, editorPassword);
 
+  session(await finishPassword(request,'staff-editor',issued,editorPassword));
   assert.equal((await signIn('staff-editor', 'Incorrect synthetic password')).status, 401);
   const [firstEditor, secondEditor] = (await Promise.all([
     signIn('staff-editor', editorPassword), signIn('staff-editor', editorPassword)
@@ -333,13 +341,15 @@ test('local staff accounts use private password operations and revoke sessions o
   assert.equal((await change(admin, 'reset', { password: 'too short' })).status, 400);
   assert.equal((await request(dashboard, { cookie: firstEditor })).status, 200);
 
-  assert.equal((await change(admin, 'reset', { password: replacementPassword })).status, 200);
+  const reset=await change(admin,'reset');
+  assert.equal(reset.status,200);
   assert.equal(delegated.at(-1), 'PATCH /api/staff/accounts');
   for (const cookie of [firstEditor, secondEditor]) {
     assert.equal((await request(dashboard, { cookie })).status, 401);
   }
   assert.equal((await signIn('staff-editor', editorPassword)).status, 401);
-  const replacement = session(await signIn('staff-editor', replacementPassword));
+  const replacement=session(await finishPassword(request,'staff-editor',reset,replacementPassword));
+  t.mock.timers.tick(60000);
   const tour = JSON.parse(await readFile(new URL('../cloudflare/sample.json', import.meta.url), 'utf8'));
   const photos = Object.fromEntries(tour.rooms.map((room, index) => [room.id, String(index + 1).repeat(32)]));
   for (const photo of Object.values(photos)) database.prepare('INSERT INTO photos (id,bytes,ready) VALUES (?,1,1)').run(photo);
@@ -524,7 +534,7 @@ async function secured(t){
 test('both sessions lose every online read and write on reset, disable and permanent removal',async t=>{
  const {database,request,signIn,admin,save}=await secured(t);
  const username='worker',a='f'.repeat(32);
- assert.equal((await admin('accounts','POST',{username,role:'editor',password:editorPassword})).status,201);
+ session(await finishPassword(request,username,await admin('accounts','POST',{username,role:'editor'}),editorPassword));
  const change=(action,password)=>admin('accounts','PATCH',{username,action,password});
  assert.equal((await change('retire')).status,409);
  assert.equal((await save('user:worker',{overrides:{'offline.download':'allow','backup.export':'allow'},scope:{mode:'all',apartments:[]}})).status,200);
@@ -538,7 +548,7 @@ test('both sessions lose every online read and write on reset, disable and perma
   }
  };
  const first=await sessions(editorPassword);
- assert.equal((await change('reset',replacementPassword)).status,200);
+ session(await finishPassword(request,username,await change('reset'),replacementPassword));
  await blocked(first);
  const second=await sessions(replacementPassword);
  assert.equal((await change('disable')).status,200);
@@ -550,8 +560,8 @@ test('both sessions lose every online read and write on reset, disable and perma
  assert.equal((await change('retire')).status,200);
  await blocked(third);
  assert.equal((await change('enable')).status,409);
- assert.equal((await change('reset',editorPassword)).status,409);
- assert.equal((await admin('accounts','POST',{username,role:'editor',password:editorPassword})).status,409);
+ assert.equal((await change('reset')).status,409);
+ assert.equal((await admin('accounts','POST',{username,role:'editor'})).status,409);
  assert.equal(database.prepare("SELECT count(*) n FROM staff_sessions WHERE username='worker'").get().n,0);
  assert.equal(database.prepare("SELECT password_verifier FROM staff_accounts WHERE username='worker'").get().password_verifier,'');
  for(const action of ['reset','disable','enable','retire'])assert.ok(database.prepare("SELECT 1 FROM activity_history WHERE actor='owner' AND resource='worker' AND status=200 AND action=?").get('staff.accounts.'+action));
@@ -612,7 +622,7 @@ test('an upload receipt cannot restore access to a removed or reassigned tour',a
  const {database:d,admin,save,request,signIn}=await secured(t),a='a'.repeat(32);
  const tour=JSON.parse(await readFile(new URL('../cloudflare/sample.json',import.meta.url)));
  const photos=Object.fromEntries(tour.rooms.map((r,i)=>[r.id,String(i+1).repeat(32)]));
- await admin('accounts','POST',{username:'staff',role:'editor',password:editorPassword});
+ session(await finishPassword(request,'staff',await admin('accounts','POST',{username:'staff',role:'editor'}),editorPassword));
  await save('user:staff',{overrides:{'apartment.create':'allow'},scope:{mode:'selected',apartments:[]}});
  const cookie=session(await signIn('staff',editorPassword));
  for(const photo of Object.values(photos)){
@@ -647,4 +657,139 @@ test('archive, private restore and removal deny a previously authorized guest an
  assert.equal((await admin('cleanup','POST',{})).status,200);
  assert.equal((await admin('tours/'+id+'/thumbnail')).status,404);
  assert.deepEqual(await list(),[b]);
+});
+
+for (const role of ['administrator','editor']) {
+  test(role+' onboarding issues no session until a confirmed private password, even on retry',async t=>{
+    const {admin,request,database,signIn,env}=await secured(t);
+    env.DIAGNOSTICS_ENABLED='1';
+    const username='new-'+role;
+    const issued=await admin('accounts','POST',{username,role});
+    assert.equal(issued.status,201);
+    const {temporaryPassword:temp,expires}=await issued.clone().json();
+    assert.equal(expires,Date.now()+86400000);
+    assert.ok(/^[A-Z2-9-]{35}$/.test(temp));
+    const list=await (await admin('accounts')).json();
+    assert.equal(list.accounts.find(a=>a.username===username).pending,1);
+    assert.ok(!JSON.stringify(list).includes(temp));
+    if(role==='administrator'){
+      const demote=await admin('uac','PATCH',{username:'owner',role:'staff',expectedRevision:1});
+      assert.equal(demote.status,409,'pending Administrator cannot guard the sole active login');
+    }
+    for(let i=0;i<2;i++){
+      const start=await signIn(username,temp);
+      assert.equal(start.status,202);
+      assert.equal(start.headers.get('Set-Cookie'),null);
+      assert.deepEqual(await start.json(),{changeRequired:true});
+    }
+    assert.equal(database.prepare('SELECT count(*) n FROM staff_sessions WHERE username=?').get(username).n,0);
+    assert.equal(database.prepare('SELECT count(*) n FROM staff_login_history WHERE username=?').get(username).n,0);
+    for(const path of ['dashboard','me','accounts','offline','uac']){
+      assert.equal((await request('/api/staff/'+path)).status,401);
+    }
+    const finish=(pw,confirm=pw)=>finishPassword(request,username,issued.clone(),pw,confirm);
+    assert.equal((await finish(temp)).status,400);
+    assert.equal((await finish('short')).status,400);
+    assert.equal((await finish(editorPassword,'other')).status,400);
+    // A failed session write must roll the credential change back as well.
+    database.exec("CREATE TRIGGER interrupt BEFORE INSERT ON staff_sessions BEGIN SELECT RAISE(ABORT,'synthetic interruption'); END");
+    const interrupted=await finish(editorPassword);
+    assert.equal(interrupted.status,500);
+    database.exec('DROP TRIGGER interrupt');
+    t.mock.timers.tick(60000);
+    const two=await Promise.all([finish(editorPassword),finish(editorPassword)]);
+    assert.equal(two.filter(r=>r.status===200).length,1);
+    assert.ok([401,409].includes(two.find(r=>r.status!==200).status));
+    const cookie=session(two.find(r=>r.status===200));
+    assert.equal((await request('/api/staff/accounts',{cookie})).status,role==='administrator'?200:403);
+    assert.equal((await signIn(username,temp)).status,401);
+    const second=session(await signIn(username,editorPassword));
+    const change=(password,extra={})=>request('/api/staff/change-password',{cookie,method:'POST',
+      body:{password,newPassword:replacementPassword,confirmation:replacementPassword,...extra}});
+    assert.equal((await change('Incorrect old password')).status,401);
+    assert.equal((await change(editorPassword,{username:'owner'})).status,400);
+    assert.equal((await change(editorPassword,{confirmation:'different'})).status,400);
+    assert.equal((await change(editorPassword,{newPassword:temp,confirmation:temp})).status,400);
+    t.mock.timers.tick(60000);
+    const fresh=session(await change(editorPassword));
+    for(const old of [cookie,second])assert.equal((await request('/api/staff/me',{cookie:old})).status,401);
+    assert.equal((await request('/api/staff/me',{cookie:fresh})).status,200);
+    assert.equal((await signIn(username,editorPassword)).status,401);
+    assert.ok(database.prepare("SELECT 1 FROM activity_history WHERE action='staff.password-change' AND actor=? AND status=200").get(username));
+    for(const table of ['activity_history','diagnostic_operations','staff_accounts','staff_sessions']){
+      const dump=JSON.stringify(database.prepare('SELECT * FROM '+table).all());
+      for(const value of [temp,editorPassword,replacementPassword])assert.ok(!dump.includes(value),table);
+    }
+    t.mock.timers.tick(400*86400000);
+    session(await signIn(username,replacementPassword));
+    session(await signIn('owner',adminPassword));
+  });
+
+  test(role+' temporary passwords expire at 24 hours, including replacements, and never enable disabled accounts',async t=>{
+    const {admin,signIn,request,database}=await secured(t);
+    const username='reset-'+role;
+    const issued=await admin('accounts','POST',{username,role});
+    const {temporaryPassword:temp,expires}=await issued.clone().json();
+    t.mock.timers.setTime(expires-1);
+    assert.equal((await signIn(username,temp)).status,202);
+    t.mock.timers.tick(1);
+    const late=await finishPassword(request,username,issued,editorPassword);
+    assert.equal(late.status,401);
+    assert.match((await late.json()).error,/expired.*Administrator/);
+    const owner=session(await signIn('owner',adminPassword));
+    const change=action=>request('/api/staff/accounts',{cookie:owner,method:'PATCH',body:{username,action}});
+    const reset=await change('reset');
+    const first=session(await finishPassword(request,username,reset,editorPassword));
+    const second=session(await signIn(username,editorPassword));
+    const pending=await change('reset');
+    for(const cookie of [first,second])assert.equal((await request('/api/staff/me',{cookie})).status,401);
+    assert.equal((await signIn(username,editorPassword)).status,401);
+    const oldTemp=(await pending.clone().json()).temporaryPassword;
+    assert.equal((await signIn(username,oldTemp)).status,202);
+    assert.equal((await change('disable')).status,200);
+    const next=await change('reset');
+    const latest=await next.clone().json();
+    assert.ok(latest.temporaryPassword!==oldTemp);
+    assert.equal((await signIn(username,latest.temporaryPassword)).status,401);
+    assert.equal((await change('enable')).status,200);
+    t.mock.timers.tick(60000);
+    assert.equal((await finishPassword(request,username,pending,editorPassword)).status,401);
+    t.mock.timers.setTime(latest.expires);
+    assert.equal((await finishPassword(request,username,next,editorPassword)).status,401);
+    assert.equal(database.prepare('SELECT role FROM staff_accounts WHERE username=?').get(username).role,role);
+  });
+}
+
+test('reset handoffs, stale clients and session credentials cannot bypass the password rules',async t=>{
+  const {admin,request,signIn,database,passwordWork}=await secured(t);
+  const username='teammate';
+  const issued=await admin('accounts','POST',{username,role:'editor'});
+  const temp=(await issued.clone().json()).temporaryPassword;
+  const patch=action=>admin('accounts','PATCH',{username,action});
+  assert.equal((await patch('disable')).status,200);
+  assert.equal((await patch('enable')).status,200);
+  assert.equal((await signIn(username,temp)).status,401);
+  assert.equal((await admin('accounts','PATCH',{username,action:'reset',password:editorPassword})).status,400);
+  const next=await patch('reset');
+  const cookie=session(await finishPassword(request,username,next,editorPassword));
+  const change='/api/staff/change-password';
+  const body={password:editorPassword,newPassword:replacementPassword,confirmation:replacementPassword};
+  const method='POST';
+  assert.equal((await request(change,{method,body})).status,401);
+  assert.equal((await request(change,{method,body,cookie,requestOrigin:'https://another.test'})).status,403);
+  assert.equal((await request('/api/staff/sign-in',{method,body:{...body,username}})).status,409);
+  const bucket=Math.floor(Date.now()/60000)+':'+digest('password-staff-global:all');
+  database.prepare('UPDATE attempts SET count=31 WHERE bucket=?').run(bucket);
+  const before=passwordWork.length;
+  assert.equal((await request(change,{method,body,cookie})).status,429);
+  assert.equal((await patch('reset')).status,429);
+  assert.deepEqual(passwordWork.slice(before),['/verify']);
+  assert.equal((await request('/api/staff/me',{cookie})).status,200);
+  t.mock.timers.tick(60000);
+  const pending=await patch('reset');
+  const untrusted=(await pending.clone().json()).temporaryPassword;
+  const missingConfirm=await request('/api/staff/sign-in',{method,body:{username,password:untrusted,newPassword:replacementPassword}});
+  assert.equal(missingConfirm.status,400);
+  assert.equal((await request('/api/staff/me',{cookie})).status,401);
+  session(await finishPassword(request,username,pending,replacementPassword));
 });

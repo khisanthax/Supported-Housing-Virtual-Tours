@@ -255,8 +255,10 @@ async function restoreVerifiedCopy(site,{path,privateKey,expectedDigest,reviewer
     database.exec('UPDATE shares SET revoked=COALESCE(revoked,1)');
     // Restored grants may predate a withdrawal. Only a vetted recovery Administrator
     // should review the restored drafts before Staff access is explicitly restored.
-    if(!reviewer || !database.prepare("SELECT 1 FROM staff_accounts WHERE role='administrator' AND disabled=0 AND length(password_verifier)>0 AND username=?").get(reviewer))
-      throw new MaintenanceError('Set LT360_RESTORE_ADMIN to a current, approved Administrator who was active in this backup.');
+    if(!reviewer || !database.prepare("SELECT 1 FROM staff_accounts WHERE role='administrator' AND disabled=0 AND password_verifier GLOB 'scrypt-v1$*' AND username=?").get(reviewer))
+      throw new MaintenanceError('Set LT360_RESTORE_ADMIN to a current, approved Administrator with a permanent password in this backup.');
+    // A recovered site must never honor a handoff issued on the old site.
+    database.exec("UPDATE staff_accounts SET password_verifier='reset-required' WHERE password_verifier GLOB 'temp-v1$*'");
     database.prepare('UPDATE staff_accounts SET disabled=1,revision=revision+1 WHERE disabled=0 AND username<>?').run(reviewer);
     const tables=targetSchema.filter(item=>item.type==='table'&&!skip.has(item.name)).map(item=>item.name);
     const existing=await getLock(query);

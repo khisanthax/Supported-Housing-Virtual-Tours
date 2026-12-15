@@ -10,9 +10,24 @@ See [the pilot handoff](PILOT.md) for the six-step Fold 7 checklist, account onb
 
 ## Initial administrator
 
-In password mode, sign in at **/staff** with your username and password. An Administrator uses **Manage staff accounts** to create users, set or reset their passwords, and disable access. Staff Editors can edit tours and manage guest sharing without access to account administration. Use a separate password for each staff member and share initial or reset passwords privately. A reset or disable ends that account's active sessions. See the [deployment guide](DEPLOYMENT.md) for initial bootstrap.
+The first Administrator uses the one-hour setup password from installation. It is separate from the 24-hour passwords below. People with an existing private password keep it.
 
-Open **Manage staff accounts** again after signing back in if your session expires. Arrange for a second Administrator or an operator recovery procedure before enrolling real staff so an Administrator can recover access if they lose their password.
+### Add someone or help them sign in
+
+1. Open **Manage staff accounts**. Pick a username and choose **Staff** for most people. Choose **Administrator** only for a person who can manage the whole site. Click **Create account**.
+2. Choose **Copy password**. If the button fails, select the password and copy it by hand. We show it once. The box closes after five minutes. The password works for **24 hours**.
+3. Check who you are giving it to. Give them the site address, username and temporary password in private. Use a way your agency approves. Close the box and clear your clipboard. Keep passwords out of notes, screenshots and help requests.
+4. Give Staff access only to the apartments they need. They start with none. Ask them to check what they see.
+
+**First sign-in.** Open your agency site. Enter your username and temporary password. Choose a new password with at least 15 characters. Type it twice and choose **Save and sign in**. Keep it private. It has no set end date. To change it later, open **Change my password** in the Gallery. Enter your current password and type the new one twice. Other online sign-ins will end.
+
+**If you get cut off.** If you had already clicked Save, try your new password first. Otherwise try your temporary one again. If it has expired or you lost it, ask an Administrator for help. You do not need email.
+
+**If someone needs a reset.** Check their identity first. In **Manage staff accounts**, select their name and **Make new temporary password**. Click **Apply change** and confirm. The old password and all their online sign-ins stop working. Only the latest password works. If you missed the box, check the account and make another one. A reset alone keeps a disabled account disabled. If you disable someone with an unused temporary password, make a fresh one before they return.
+
+**If an Administrator needs help.** Another Administrator can use the same steps. Keep a second trusted Administrator who has finished signing in. If no one can sign in, ask the site owner to use the existing recovery steps. Do not run setup again. Guest links and copies on phones without a signal need separate checks.
+
+See [deployment and operator recovery](DEPLOYMENT.md). The next two options apply only to old sites.
 
 For a pilot configured with Firebase, use **Username** and **Password** on the staff sign-in page. An administrator creates Firebase users and links them to a role in the staff workspace. Use **Manage staff accounts** to send a reset email or disable app access. See the [deployment guide](DEPLOYMENT.md) for bootstrap and acceptance checks.
 
