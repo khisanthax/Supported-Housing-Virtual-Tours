@@ -15,7 +15,7 @@ for(const name of ['private-tour.js','photo-privacy.js','encrypted-backup.js']){
  assert.deepEqual(await readFile(join(root,'cloudflare/generated/staff/editor',name)),await readFile(join(root,'dist',name)));
 }
 await readFile(join(root,'cloudflare/bootstrap-password-admin.mjs'));
-for (const name of ['staff-login.js','staff-accounts.js','gallery.js']) {
+for (const name of ['factor-ui.js','staff-login.js','staff-accounts.js','gallery.js']) {
   const built=await readFile(join(root,'cloudflare/generated/sharing',name));
   assert.deepEqual(built,await readFile(join(root,'cloudflare',name)),'Check the shipped account screens');
 }

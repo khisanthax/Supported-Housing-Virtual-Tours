@@ -219,6 +219,7 @@ await writeFile(vars,settings.replace(/^STAFF_(?:SALT|VERIFIER)=.*\r?\n/gm,''));
 await copy('cloudflare/staff-accounts.html','sharing/staff-accounts.html');
 await copy('cloudflare/staff-accounts.js','sharing/staff-accounts.js');
 
+await copy('cloudflare/factor-ui.js','sharing/factor-ui.js');
 await copy('cloudflare/qr.mjs','sharing/qr.js');
 await copy('cloudflare/sharing-gallery.css','sharing/sharing-gallery.css');
 await put('sharing/staff.js',(await readFile(new URL('sharing/staff.js',output),'utf8'))+'\n'+await readFile(new URL('cloudflare/sharing-gallery.js',root),'utf8'));

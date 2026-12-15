@@ -73,7 +73,14 @@ const api=async(path,status,{method='GET',body,cookie='',operation}={})=>{
 };
 const password=randomBytes(24).toString('hex');
 await api('/api/official/enroll',200,{method:'POST',body:{code:key,username:'owner',password}});
-const login=async username=>(await api('/api/staff/sign-in',200,{method:'POST',body:{username,password}})).headers.get('set-cookie').split(';')[0];
+const {appCode}=await import('../tests/synthetic-totp.mjs');
+let reserve=[];
+const login=async username=>{
+ const {ticket,setup}=await (await api('/api/staff/sign-in',202,{method:'POST',body:{username,password}})).json();
+ const reply=await api('/api/staff/sign-in',200,{method:'POST',body:{ticket,code:setup?appCode(setup):reserve.pop()}});
+ if(setup)reserve=(await reply.json()).issued;
+ return reply.headers.get('set-cookie').split(';')[0];
+};
 const cookie=await login('owner');
 const creation=await api('/api/staff/accounts',201,{method:'POST',cookie,body:{username:'tester',role:'editor'}});
 const firstSignIn=await api('/api/staff/sign-in',200,{method:'POST',body:{username:'tester',password:(await creation.json()).temporaryPassword,newPassword:password,confirmation:password}});

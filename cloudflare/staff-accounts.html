@@ -5,6 +5,13 @@
 <body><main class="narrow"><p><a href="/staff">Back to Apartment Gallery</a></p>
 <h1>Staff accounts</h1>
 <p id="message" role="status"></p>
+<section id="agency-mfa" class="panel" hidden>
+<h2>Two-step sign-in</h2>
+<p id="second-notice" hidden>Only one Administrator has finished setup. Add another trusted person below so you can help each other.</p>
+<p>Administrators always need an app code. Turning this on for Staff signs out those who have not set it up. Turning it off keeps existing authenticators.</p>
+<form id="policy" method="post"><label><input type="checkbox" name="required"> Require two steps for all Staff</label>
+<label>Your fresh 6-digit app code<input required name="code" inputmode="numeric" autocomplete="one-time-code"></label>
+<button>Save Staff rule</button></form></section>
 <section class="panel"><h2 id="create-title">Add a staff account</h2><form id="create" method="post">
 <label>Username<input name="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="64" autocomplete="off"></label>
 <label>Role<select name="role"><option value="editor">Staff</option><option value="administrator">Administrator</option></select></label>
@@ -17,6 +24,11 @@
 <form id="manage" method="post"><label>Account<select name="username" required></select></label>
 <label>Action<select name="action"><option value="reset">Reset password</option><option value="disable">Disable account</option><option value="enable">Enable account</option></select></label>
 
+<div id="confirm-device" hidden>
+<p>Use this only if the person lost their app and emergency codes. This cancels their old password, phone, codes and online sign-ins. A disabled account stays disabled.</p>
+<label><input name="verified" type="checkbox" disabled> I checked their identity in person or with a trusted agency contact using a number on file.</label>
+<label>Your fresh 6-digit app code<input name="code" inputmode="numeric" autocomplete="one-time-code" disabled></label>
+</div>
 <button disabled>Apply change</button></form></section>
 <dialog id="receipt" aria-labelledby="receipt-title">
 <h2 id="receipt-title">Temporary password</h2>

@@ -14,6 +14,28 @@ The first Administrator uses the one-hour setup password from installation. It i
 
 ### Add someone or help them sign in
 
+### Sign in with an authenticator
+
+Administrators need two steps. Staff need them if your agency turns on the rule. Staff can also choose **Account security** in the Gallery to set up the app. Once you set it up, you need it at each sign-in.
+
+1. Sign in with your password. If you got a temporary password, pick a new one and type it twice.
+2. In [Microsoft Authenticator](https://support.microsoft.com/en-us/authenticator/how-to-add-your-accounts-to-microsoft-authenticator), tap **+** and choose **Other account**. Scan the square on the site. You can also type the key in a time-based code app. Never share the square or key.
+3. Enter the six digits from your app. You have five minutes to finish. If the code fails, set the phone clock to automatic and wait for the next code. Use each code once. If you leave before setup ends, sign in again and use the new square.
+4. Save the eight emergency codes. Use a private printer or download the plain text file to a safe place your agency approves. Keep it away from your phone and password. Remove loose copies. The box closes after five minutes.
+5. We strongly recommend **Create second administrator**. Pick a different trusted person with their own phone. You can choose **Do this later**. The reminder stays until two people finish setup.
+
+**Lost your phone?** Tell your agency right away. Enter your password, then one emergency code. It works once. Your other unused codes still work. Choose **Replace lost phone** to set up a new phone now. After you check its first code, the old app and every old emergency code stop working. If the phone may be stolen, have IT block access and check offline copies and guest links too.
+
+**Used one code?** Choose **Get one replacement code** or **Do this later**. Later, use **Account security** with your current password and a fresh app code. Adding one keeps the rest. If you lost the list, replace all eight. Only the new list will work. If you miss the download, replace the list again. If you have both phones, choose **Replace my authenticator** before you give up the old one.
+
+**Lost the app and the list?** Ask another Administrator. They must check who you are in person or call a trusted number already on file. Never use a new number from the request. In **Manage staff accounts**, select **Reset lost authenticator and password**. Check the box and use a fresh code from your own app. Give the person their new temporary password in private. They have 24 hours to pick a new password and set up a new app. Keep a disabled account off until the agency says it is safe.
+
+**Forgot just the password?** Use the normal password reset below. It keeps the app and spare codes. No email or text is needed.
+
+**Staff rule.** In **Manage staff accounts**, check **Require two steps for all Staff** and enter a fresh app code. Choose **Save Staff rule**. Staff without an app will need to sign in again and set it up. Turning the rule off leaves existing apps in place.
+
+### Create or reset an account
+
 1. Open **Manage staff accounts**. Pick a username and choose **Staff** for most people. Choose **Administrator** only for a person who can manage the whole site. Click **Create account**.
 2. Choose **Copy password**. If the button fails, select the password and copy it by hand. We show it once. The box closes after five minutes. The password works for **24 hours**.
 3. Check who you are giving it to. Give them the site address, username and temporary password in private. Use a way your agency approves. Close the box and clear your clipboard. Keep passwords out of notes, screenshots and help requests.
@@ -21,7 +43,7 @@ The first Administrator uses the one-hour setup password from installation. It i
 
 **First sign-in.** Open your agency site. Enter your username and temporary password. Choose a new password with at least 15 characters. Type it twice and choose **Save and sign in**. Keep it private. It has no set end date. To change it later, open **Change my password** in the Gallery. Enter your current password and type the new one twice. Other online sign-ins will end.
 
-**If you get cut off.** If you had already clicked Save, try your new password first. Otherwise try your temporary one again. If it has expired or you lost it, ask an Administrator for help. You do not need email.
+**If you get cut off.** If you finished the app check or did not need one, try your new password first. Otherwise try your temporary one again. If it has expired or you lost it, ask an Administrator for help. You do not need email.
 
 **If someone needs a reset.** Check their identity first. In **Manage staff accounts**, select their name and **Make new temporary password**. Click **Apply change** and confirm. The old password and all their online sign-ins stop working. Only the latest password works. If you missed the box, check the account and make another one. A reset alone keeps a disabled account disabled. If you disable someone with an unused temporary password, make a fresh one before they return.
 

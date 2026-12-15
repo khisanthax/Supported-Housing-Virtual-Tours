@@ -1,3 +1,4 @@
+import {appCode} from './synthetic-totp.mjs';
 import { appendUploadViewpoints } from '../dist/uploads-data.js';
 import { validatePolicy } from '../cloudflare/policy-store.mjs';
 import { test } from 'node:test';
@@ -64,7 +65,7 @@ async function fixture(t, { uac = false } = {}) {
   const passwordWork = [];
   const actors = new Map();
   const binding = { getByName(name) {
-    if (!actors.has(name)) actors.set(name, new StaffLogin(null, env));
+    if (!actors.has(name)) actors.set(name, new StaffLogin({storage:Object.assign(new Map(),{put:Map.prototype.set})}, env));
     return { fetch(request) {
       const target = new URL(request.url);
       if (target.origin === origin) delegated.push(`${request.method} ${target.pathname}`);
@@ -76,7 +77,7 @@ async function fixture(t, { uac = false } = {}) {
   const outbound = t.mock.method(globalThis, 'fetch', () => {
     throw new Error('Password mode attempted an outbound request');
   });
-  const request = (path, {
+  const raw = (path, {
     method = 'GET', cookie = '', body, ip = 'test', forwardedClient = '', requestOrigin = origin, contentType='application/json'
   } = {}) => worker.fetch(new Request(origin + path, {
     method,
@@ -86,9 +87,21 @@ async function fixture(t, { uac = false } = {}) {
     },
     body: body === undefined ? undefined : JSON.stringify(body)
   }), env);
+  const seeds=new Map();
+  const request=async(path,options)=>{
+    const response=await raw(path,options);
+    if(response.status!==202||path!=='/api/staff/sign-in')return response;
+    const data=await response.clone().json();
+    if(!data.ticket)return response;
+    const seed=data.setup||seeds.get(data.username);
+    if(!data.setup)t.mock.timers.tick(30000);
+    const result=await raw(path,{method:'POST',body:{ticket:data.ticket,code:appCode(seed)}});
+    if(result.ok)seeds.set(data.username,seed);
+    return result;
+  };
   const signIn = (username, password, { ip = username, ...options } = {}) =>
     request('/api/staff/sign-in', { method: 'POST', body: { username, password }, ip, ...options });
-  return { database, env, binding, outbound, delegated, passwordWork, request, signIn };
+  return { database, env, binding, outbound, delegated, passwordWork, request, signIn, raw, seeds };
 }
 
 async function finishPassword(request,username,receipt,newPassword,confirmation=newPassword) {
@@ -478,11 +491,11 @@ test('UAC management API validates current Administrator sessions and returns no
 
 test('UAC role assignment preserves credentials, revokes sessions and guards the final Administrator',async t=>{
  const {database,request,signIn}=await fixture(t,{uac:true});const verifier=hashStaffPassword(adminPassword);database.prepare('INSERT INTO staff_accounts(username,password_verifier,role) VALUES(?,?,?)').run('admin',verifier,'administrator');const cookie=session(await signIn('admin',adminPassword));
- assert.equal((await request('/api/staff/uac',{cookie,method:'PATCH',body:{username:'admin',role:'staff',expectedRevision:1}})).status,409);
+ assert.equal((await request('/api/staff/uac',{cookie,method:'PATCH',body:{username:'admin',role:'staff',expectedRevision:2}})).status,409);
  database.prepare('INSERT INTO staff_accounts(username,password_verifier,role) VALUES(?,?,?)').run('second',verifier,'administrator');
  assert.equal((await request('/api/staff/uac',{cookie,method:'PATCH',body:{username:'second',role:'client',expectedRevision:1}})).status,400);
  assert.equal((await request('/api/staff/uac',{cookie,method:'PATCH',body:{username:'second',role:'staff',expectedRevision:1}})).status,200);assert.equal(database.prepare('SELECT password_verifier FROM staff_accounts WHERE username=?').get('second').password_verifier,verifier);assert.equal(database.prepare('SELECT role FROM staff_accounts WHERE username=?').get('second').role,'editor');
- assert.equal((await request('/api/staff/uac',{cookie,method:'PATCH',body:{username:'admin',role:'staff',expectedRevision:1}})).status,409);
+ assert.equal((await request('/api/staff/uac',{cookie,method:'PATCH',body:{username:'admin',role:'staff',expectedRevision:2}})).status,409);
  assert.ok(database.prepare('SELECT * FROM access_history WHERE target=?').get('role:second'));
 });
 test('signed-out distribution pages redirect to secure login while their APIs stay private',async t=>{
@@ -673,7 +686,7 @@ for (const role of ['administrator','editor']) {
     assert.equal(list.accounts.find(a=>a.username===username).pending,1);
     assert.ok(!JSON.stringify(list).includes(temp));
     if(role==='administrator'){
-      const demote=await admin('uac','PATCH',{username:'owner',role:'staff',expectedRevision:1});
+      const demote=await admin('uac','PATCH',{username:'owner',role:'staff',expectedRevision:2});
       assert.equal(demote.status,409,'pending Administrator cannot guard the sole active login');
     }
     for(let i=0;i<2;i++){
@@ -792,4 +805,214 @@ test('reset handoffs, stale clients and session credentials cannot bypass the pa
   assert.equal(missingConfirm.status,400);
   assert.equal((await request('/api/staff/me',{cookie})).status,401);
   session(await finishPassword(request,username,pending,replacementPassword));
+});
+
+// End-to-end tests below use raw requests, without the existing fixtures'
+// automatic sign-in helper. Never print a seed, ticket, code or credential.
+async function challengeTest(t) {
+  const f=await fixture(t,{uac:true});
+  const {database,raw}=f;
+  database.prepare("INSERT INTO staff_accounts(username,password_verifier,role) VALUES('owner',?,'administrator')").run(hashStaffPassword(adminPassword));
+  const post=(body,cookie='',path='sign-in')=>raw('/api/staff/'+path,{method:'POST',body,cookie});
+  const begin=async(body={username:'owner',password:adminPassword})=>{
+    const r=await post(body);
+    assert.equal(r.status,202);assert.ok(!r.headers.get('set-cookie'));
+    const result=await r.json();assert.ok(result.ticket);
+    return result;
+  };
+  const verify=(t,code,cookie)=>post({ticket:t.ticket,code},cookie);
+  const start=await begin();
+  assert.equal(start.setup.length,32);
+  const reply=await verify(start,appCode(start.setup));
+  const cookie=session(reply);
+  const receipt=await reply.json();
+  assert.equal(receipt.issued.length,8);
+  assert.equal(new Set(receipt.issued).size,8);
+  assert.ok(receipt.suggestAdmin);
+  const settings=(body,c=cookie)=>post(body,c,'mfa');
+  const manage=(body,c=cookie)=>raw('/api/staff/accounts',{method:'PATCH',body,cookie:c});
+  return {...f,begin,verify,post,start,cookie,receipt,settings,manage};
+}
+test('RFC 6238 SHA-1 test vector, truncation and independent app compatibility',async()=>{
+  const {totp}=await import('../cloudflare/staff-mfa.mjs');
+  const seed=Buffer.from('12345678901234567890');
+  for(const [time,value] of [[59,'287082'],[1111111109,'081804'],[1234567890,'005924'],[20000000000,'353130']])
+    assert.equal(totp(seed,Math.floor(time/30)),value);
+});
+test('MFA password-only session refusal, replay, expired challenges, rate limits and secret isolation',async t=>{
+  const {database,verify,begin,start,receipt,cookie,settings}=await challengeTest(t);
+  assert.throws(()=>database.exec("INSERT INTO staff_sessions SELECT 'legacy',username,revision,1 FROM staff_accounts"),/Second step/);
+  const pending=await begin();
+  assert.ok(!pending.setup);
+  assert.equal((await verify(pending,appCode(start.setup))).status,400);
+  for(let i=0;i<6;i++)assert.equal((await verify(pending,'bad')).status,400);
+  assert.equal((await verify(pending,'bad')).status,429);
+  t.mock.timers.tick(300001);
+  assert.equal((await verify(pending,appCode(start.setup))).status,409);
+  const fresh=await begin();
+  const signed=await verify(fresh,appCode(start.setup,-1));
+  session(signed);
+  assert.equal((await verify(fresh,appCode(start.setup))).status,409);
+  assert.equal((await settings({action:'batch',password:'Wrong password typed',code:appCode(start.setup)})).status,400);
+  assert.equal((await settings({action:'batch',password:adminPassword,code:'bad'})).status,400);
+  for(const name of ['staff_accounts','staff_factors','factor_sessions','factor_tickets','staff_sessions','activity_history','attempts']){
+    const dump=JSON.stringify(database.prepare('SELECT * FROM '+name).all());
+    for(const value of [start.setup,adminPassword,...receipt.issued,fresh.ticket,cookie])assert.ok(!dump.includes(value),name);
+  }
+});
+test('concurrent emergency proofs, transaction rollback, later refill and replacement phone',async t=>{
+  const {database,raw,verify,begin,receipt,cookie,settings,start}=await challengeTest(t);
+  const a=await begin(),b=await begin(),code=receipt.issued[0];
+  database.exec("CREATE TRIGGER interrupt BEFORE INSERT ON staff_sessions BEGIN SELECT RAISE(ABORT,'synthetic interruption'); END");
+  assert.equal((await verify(a,code)).status,500);
+  database.exec('DROP TRIGGER interrupt');
+  const race=await Promise.all([verify(a,code),verify(b,code)]);
+  assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+  const winner=race.find(r=>r.ok),current=session(winner),{remaining,refill}=await winner.json();
+  assert.equal(remaining,7);
+  assert.equal((await raw('/api/staff/me',{cookie})).status,401);
+  assert.equal((await verify(await begin(),code)).status,400);
+  const pair=await Promise.all([settings({action:'add',refill},current),settings({action:'add',refill},current)]);
+  assert.deepEqual(pair.map(r=>r.status).sort(),[200,409]);
+  const next=await pair.find(r=>r.ok).json();
+  assert.equal(next.issued.length,1);assert.equal(next.remaining,8);
+  t.mock.timers.tick(60000);
+  const recovery=await verify(await begin(),receipt.issued[1]);
+  const login=session(recovery);
+  assert.equal((await recovery.json()).remaining,7);
+  const later=await settings({action:'add',password:adminPassword,code:appCode(start.setup)},login);
+  assert.equal(later.status,200);
+  t.mock.timers.tick(30000);
+  const sw=await settings({action:'replace',password:adminPassword,code:appCode(start.setup)},login);
+  assert.equal(sw.status,202);
+  const ticket=await sw.json();
+  assert.equal((await verify(ticket,appCode(ticket.setup))).status,409);
+  assert.equal((await raw('/api/staff/me',{cookie:login})).status,200);
+  const finished=await verify(ticket,appCode(ticket.setup),login);
+  const updated=session(finished);
+  const replacement=await finished.json();
+  assert.equal(replacement.issued.length,8);
+  assert.equal((await raw('/api/staff/me',{cookie:login})).status,401);
+  assert.equal((await verify(await begin(),next.issued[0])).status,400);
+  t.mock.timers.tick(60000);
+  const reset=await settings({action:'batch',password:adminPassword,code:appCode(ticket.setup)},updated);
+  assert.equal(reset.status,200);
+  assert.equal((await verify(await begin(),replacement.issued[0])).status,400);
+  session(await verify(await begin(),(await reset.json()).issued[0]));
+});
+test('agency policy, lost device verification, preserved password-only reset factors and restart',async t=>{
+  const {database,signIn,raw,begin,start,manage,verify,post}=await challengeTest(t);
+  database.prepare("INSERT INTO staff_accounts(username,password_verifier,role) VALUES('staff',?,'editor')").run(hashStaffPassword(editorPassword));
+  const old=session(await signIn('staff',editorPassword));
+  const policy={action:'policy',required:true,code:appCode(start.setup)};
+  assert.equal((await manage(policy,old)).status,403);
+  assert.equal((await manage(policy)).status,400);
+  t.mock.timers.tick(30000);
+  assert.equal((await manage({...policy,code:appCode(start.setup)})).status,200);
+  assert.equal((await raw('/api/staff/me',{cookie:old})).status,401);
+  const login={username:'staff',password:editorPassword};
+  const abandoned=await begin(login);
+  t.mock.timers.tick(301000);
+  assert.equal((await verify(abandoned,appCode(abandoned.setup))).status,409);
+  const proper=await begin(login);
+  const enrolled=await verify(proper,appCode(proper.setup));
+  const staff=session(enrolled);
+  const passwordOnly=await manage({action:'reset',username:'staff'});
+  const change={...login,password:(await passwordOnly.json()).temporaryPassword,newPassword:replacementPassword,confirmation:replacementPassword};
+  const prompt=await begin(change);
+  assert.ok(!prompt.setup);
+  assert.equal((await raw('/api/staff/me',{cookie:staff})).status,401);
+  const reset={action:'reset-device',username:'staff',code:appCode(start.setup)};
+  assert.equal((await manage(reset)).status,400);
+  assert.equal((await manage({...reset,verified:true,code:'bad'})).status,400);
+  const issued=await manage({...reset,verified:true});
+  assert.equal(issued.status,200);
+  assert.equal((await verify(prompt,(await enrolled.json()).issued[0])).status,409);
+  const newLogin={...change,password:(await issued.json()).temporaryPassword};
+  const restarted=await begin(newLogin);
+  assert.ok(restarted.setup);
+  const disable=await manage({action:'disable',username:'staff'});
+  assert.equal(disable.status,200);
+  assert.equal((await verify(restarted,appCode(restarted.setup))).status,409);
+  assert.equal((await post(newLogin)).status,401);
+  t.mock.timers.tick(60000);
+  const disabledReset=await manage({...reset,verified:true,code:appCode(start.setup)});
+  assert.equal(disabledReset.status,200);
+  const after={...change,password:(await disabledReset.json()).temporaryPassword};
+  assert.equal((await post(after)).status,401);
+  assert.equal((await manage({action:'enable',username:'staff'})).status,200);
+  const ready=await begin(after);
+  session(await verify(ready,appCode(ready.setup)));
+});
+
+test('optional Staff enrollment, device-loss grant and policy removal never grant a password-only downgrade',async t=>{
+  const {database,signIn,verify,begin,settings,manage,start,raw}=await challengeTest(t);
+  database.prepare("INSERT INTO staff_accounts(username,password_verifier,role) VALUES('staff',?,'editor')").run(hashStaffPassword(editorPassword));
+  const existing=session(await signIn('staff',editorPassword));
+  const pending=await settings({action:'enroll',password:editorPassword},existing);
+  const ticket=await pending.json();
+  const receipt=await verify(ticket,appCode(ticket.setup),existing);
+  session(receipt);
+  const spare=(await receipt.json()).issued;
+  assert.equal((await raw('/api/staff/me',{cookie:existing})).status,401);
+  const staff=()=>begin({username:'staff',password:editorPassword});
+  t.mock.timers.tick(30000);
+  assert.equal((await manage({action:'policy',required:false,code:appCode(start.setup)})).status,200);
+  const used=await verify(await staff(),spare[0]);
+  const first=session(used),recovery=await used.json();
+  assert.equal((await settings({action:'replace',refill:recovery.refill})).status,409);
+  const proceed=await settings({action:'replace',refill:recovery.refill},first);
+  assert.equal(proceed.status,202);
+  const switchTicket=await proceed.json();
+  const finished=await verify(switchTicket,appCode(switchTicket.setup),first);
+  session(finished);
+  assert.equal((await verify(await staff(),spare[1])).status,400);
+  const late=await verify(await staff(),(await finished.json()).issued[0]);
+  t.mock.timers.tick(300001);
+  assert.equal((await settings({action:'add',refill:(await late.json()).refill},session(late))).status,409);
+});
+
+test('sole Administrator operator handoff expires, ends sessions and requires a fresh factor',async t=>{
+  const {database,raw,post,cookie,verify,start}=await challengeTest(t);
+  const {spawnSync}=await import('node:child_process');
+  const {fileURLToPath}=await import('node:url');
+  const tool=fileURLToPath(new URL('../cloudflare/bootstrap-password-admin.mjs',import.meta.url));
+  const cmd=spawnSync(process.execPath,[tool,'owner','--recover'],{input:replacementPassword,encoding:'utf8'});
+  assert.equal(cmd.status,0);
+  database.exec(cmd.stdout);
+  assert.equal((await raw('/api/staff/me',{cookie})).status,401);
+  const input={username:'owner',password:replacementPassword};
+  const expiry=+database.prepare("SELECT password_verifier FROM staff_accounts").get().password_verifier.split('$')[1];
+  t.mock.timers.setTime(expiry-60000);
+  assert.ok((await (await post(input)).json()).changeRequired);
+  const details={...input,newPassword:editorPassword,confirmation:editorPassword};
+  const interrupted=await (await post(details)).json();
+  assert.ok(interrupted.setup&&interrupted.setup!==start.setup);
+  t.mock.timers.tick(60001);
+  assert.equal((await verify(interrupted,appCode(interrupted.setup))).status,409);
+  assert.equal((await post(input)).status,401);
+  assert.equal(database.prepare('SELECT COUNT(*) n FROM staff_factors').get().n,0);
+});
+
+if(process.env.LT360_MFA_BENCH==='1')test('synthetic MFA process benchmark',async t=>{
+  const before=process.resourceUsage().maxRSS;
+  const {begin,verify,start}=await challengeTest(t);
+  const samples={password:[],proof:[]};
+  for(let i=0;i<24;i++){
+    t.mock.timers.tick(60000);
+    const at=process.cpuUsage();
+    const ticket=await begin();
+    const diff=process.cpuUsage(at);
+    samples.password.push((diff.user+diff.system)/1000);
+    const app=appCode(start.setup);
+    const now=process.cpuUsage();
+    session(await verify(ticket,app));
+    const spent=process.cpuUsage(now);
+    samples.proof.push((spent.user+spent.system)/1000);
+  }
+  for(const [stage,data] of Object.entries(samples)){
+    data.sort((a,b)=>a-b);
+    console.log(stage,'CPU ms n/p50/p95/max',data.length,data[11],data[22],data[23]);
+  }
+  console.log('max RSS KiB before/after',before,process.resourceUsage().maxRSS);
 });

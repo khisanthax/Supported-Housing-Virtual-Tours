@@ -1,5 +1,17 @@
 # Development log
 
+## 2026-12-15 – Local MFA integration, usability and recovery review
+
+PR #61 base faf30d2. The Worker runtime rejected string input to Cipheriv.update even though Node accepted it. Explicit bytes fixed the problem. Refreshing environment bindings per request restored five existing dynamic fixture cases. The first complete suite passed 135/138. Three old policy tests inserted password-only Administrator sessions directly. Updated their fixtures to include proof and retained the database guard. The revised suite passed 140/140 including RFC vectors, distributed throttling, two concurrent recovery tickets with one winner, rollback after a failed session write, challenge expiry, handoff expiry, prior-session rejection, optional and mandatory Staff setup, delayed refill, replacement and old-code rejection.
+
+Local Wrangler/Miniflare and 390 px Chromium passed first enrollment, owner fallback after encrypted restore, direct denial of archived credentials and codes, asset checks, update, rollback, first-Administrator reminder, QR rendering, print isolation, code file download, both account roles, interrupted sign-in and offline access regression. Staff and Administrator tests used a separate synthetic code generator. Real Microsoft Authenticator scanning, physical printing and hosted limits remain unverified. Review also tightened temporary operator bootstrap and enabled lost-device resets while the account remains disabled. Final retest and local package rehearsal follow.
+
+Local Windows Node 24 benchmark of 24 sequential sign-ins with an in-memory SQLite adapter. Process CPU milliseconds p50/p95/max for password were 235/282/282, second step 0/16/31. Windows CPU ticks are coarse. Process peak RSS before/after was 43,756/97,876 KiB. These numbers include test harness and private work and cannot establish public Worker CPU or isolate memory compliance. No new paid service, production data, installer publication or merge.
+
+## 2026-12-15 – Authenticator and emergency recovery development
+
+Branch codex/authenticator-recovery from #61 faf30d2. Reviewed governance, #60 research and #61. Owner selected TOTP over the passkey proposal. Implemented a private wrapping key in the existing SQLite Durable Object namespace, encrypted D1 factors and five-minute sign-in tickets, single-use recovery digests, role and session checks, operator temporary reset and in-browser QR/manual setup. New official migration 0009, snapshot exclusions and packaging changes are local only. No hosted changes. First synthetic run exposed a storage mock missing Durable Object put. Corrected the fixture. Next verify cold starts, interruption, races, backup, recovery and usability.
+
 ## 2026-12-15 – Draft PR #61 and unpublished installer verification
 
 Implementation 22bd042 on #59, preserving #58. All 134 tests passed locally. GitHub Actions runs 49599811460 and 49599977304 passed on that implementation. The supplemental local Worker probe passed including guest access and revocation. The local probe wrapper needed to handle an early 413 and release its stream before exit.

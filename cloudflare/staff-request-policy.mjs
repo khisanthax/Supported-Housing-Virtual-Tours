@@ -4,6 +4,7 @@ export function staffRequestPolicy(method,path,body={}){
  if(path==='/api/staff/diagnostics')return {actions:['audit.view']};
  if(['/api/staff/events','/api/staff/version'].includes(path))return {actions:[]};
  if(['/api/staff/sign-out','/api/staff/change-password'].includes(path)&&method==='POST')return {actions:[]};
+ if(path==='/api/staff/mfa'&&['GET','POST'].includes(method))return {actions:[]};
  if(path==='/api/staff/me'&&method==='GET')return {actions:[]};
  if(path==='/api/staff/accounts')return {actions:['accounts.manage']};
  if(path.startsWith('/api/staff/uac'))return {actions:[method==='GET'?'audit.view':'permissions.manage']};
