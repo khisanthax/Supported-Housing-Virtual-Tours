@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-12-15 – Draft PR #62, implementation 617c736
+
+Stacked on #61. All 140 tests passed again after the disabled-account recovery and operator fixes. The existing synthetic Worker probe passed upload, guest sharing, expiry, revocation, offline scope and archive tests. The disposable probe wrapper initially stalled at shutdown, then tried to read an intentionally rejected oversized request. Draining normal responses and cancelling the 413 body allowed a clean exit. First unpublished package build stopped on differing rollback wording in official/README.md. Preserved the pinned template’s wording and added the MFA rollback warning to its own section. Next repeat local packaging, inspect GitHub Actions and record outstanding checks. No publication.
+
 ## 2026-12-15 – Local MFA integration, usability and recovery review
 
 PR #61 base faf30d2. The Worker runtime rejected string input to Cipheriv.update even though Node accepted it. Explicit bytes fixed the problem. Refreshing environment bindings per request restored five existing dynamic fixture cases. The first complete suite passed 135/138. Three old policy tests inserted password-only Administrator sessions directly. Updated their fixtures to include proof and retained the database guard. The revised suite passed 140/140 including RFC vectors, distributed throttling, two concurrent recovery tickets with one winner, rollback after a failed session write, challenge expiry, handoff expiry, prior-session rejection, optional and mandatory Staff setup, delayed refill, replacement and old-code rejection.

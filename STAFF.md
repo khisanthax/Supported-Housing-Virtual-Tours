@@ -12,8 +12,6 @@ See [the pilot handoff](PILOT.md) for the six-step Fold 7 checklist, account onb
 
 The first Administrator uses the one-hour setup password from installation. It is separate from the 24-hour passwords below. People with an existing private password keep it.
 
-### Add someone or help them sign in
-
 ### Sign in with an authenticator
 
 Administrators need two steps. Staff need them if your agency turns on the rule. Staff can also choose **Account security** in the Gallery to set up the app. Once you set it up, you need it at each sign-in.

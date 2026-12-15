@@ -77,6 +77,8 @@ The site owner can use Node 24 and `cloudflare/bootstrap-password-admin.mjs USER
 
 ## Backups and recovery
 
+**Do not switch back to software that lacks two-step sign-in.** Keep a working version that supports your app and emergency codes. Use a matching backup tool.
+
 The [pilot checklist](PILOT.md) includes common installation issues, who handles recovery and what to verify before sharing tours.
 
 Use the existing [encrypted apartment export](../BACKUPS.md) for routine content backups. A complete infrastructure backup contains application data, password verifiers, guest-link configuration and ready image bytes. That operation is for an agency infrastructure operator with Node.js 24. Never share the encrypted backup and private key together. Use an access-controlled location outside the checkout with approved Windows ACLs or equivalent host controls.
@@ -111,7 +113,7 @@ The agency owns when its production branch changes. The official Git integration
 1. Review the proposed revision, dependency changes and additive migrations. Verify provenance through the approved release channel and rotate credentials if a known incident requires it.
 2. Make a verified infrastructure backup. Preserve the tested previous Worker deployment and its source revision. Use a separate synthetic installation for testing the upgrade.
 3. Approve and promote the exact reviewed commit in the agency repository. Keep the Worker, D1 and KV bindings. Workers Builds applies only pending migrations. Re-running against the same bindings preserves accounts, drafts, images and configuration.
-4. Confirm the installed version in staff diagnostics, sign in, and verify access and playback with a synthetic or approved sample. If code needs recovery, select a retained version that also enforces two-step sign-in in the Worker’s **Deployments** tab. Cloudflare can leave an active Durable Object on its prior code for up to five minutes by default. Wait for staff diagnostics to show the intended version before declaring an update or rollback complete. D1 changes survive a code rollback. For data loss, restore the pre-change backup into fresh resources and switch over only after verification. [Cloudflare Durable Object code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)
+4. Confirm the installed version in staff diagnostics, sign in, and verify access and playback with a synthetic or approved sample. If code needs recovery, select the retained compatible version in the Worker’s **Deployments** tab. Cloudflare can leave an active Durable Object on its prior code for up to five minutes by default. Wait for staff diagnostics to show the intended version before declaring an update or rollback complete. D1 changes survive a code rollback. For data loss, restore the pre-change backup into fresh resources and switch over only after verification. [Cloudflare Durable Object code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)
 
 ## Acceptance evidence and limits
 
