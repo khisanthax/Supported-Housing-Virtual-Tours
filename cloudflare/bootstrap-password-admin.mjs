@@ -25,7 +25,7 @@ try {
 if (password.endsWith('\r\n')) password = password.slice(0, -2);
 else if (password.endsWith('\n')) password = password.slice(0, -1);
 
-const verifier = hashStaffPassword(password);
+const verifier = (recovery?'recover-v1$':'temp-v1$')+(Date.now()+86400000)+'$'+hashStaffPassword(password);
 const quote = value => "'" + value.replaceAll("'", "''") + "'";
 process.stdout.write(recovery ? `UPDATE staff_accounts SET password_verifier=${quote(verifier)},disabled=0,revision=revision+1
 WHERE username=${quote(username)} AND role='administrator' AND length(password_verifier)>0;

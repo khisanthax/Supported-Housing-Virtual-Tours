@@ -22,7 +22,7 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const name = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const digest = /^[a-f0-9]{64}$/;
 const quote = value => '"' + value.replaceAll('"','""') + '"';
-const skip = new Set(['official_installation','official_restore','official_setup_window','app_migrations','sessions','staff_sessions','firebase_staff_sessions','attempts','diagnostic_operations','diagnostic_daily']);
+const skip = new Set(['official_installation','official_restore','official_setup_window','app_migrations','sessions','staff_sessions','staff_factors','factor_tickets','factor_sessions','firebase_staff_sessions','attempts','diagnostic_operations','diagnostic_daily']);
 const parentOrder = ['staff_accounts','firebase_staff_accounts','photos','shares'];
 const initialRows = {
   uploads_gallery: [{id:1,apartments:'[]',revision:0,changed_by:'migration',changed_at:0}],
@@ -257,8 +257,9 @@ async function restoreVerifiedCopy(site,{path,privateKey,expectedDigest,reviewer
     // should review the restored drafts before Staff access is explicitly restored.
     if(!reviewer || !database.prepare("SELECT 1 FROM staff_accounts WHERE role='administrator' AND disabled=0 AND password_verifier GLOB 'scrypt-v1$*' AND username=?").get(reviewer))
       throw new MaintenanceError('Set LT360_RESTORE_ADMIN to a current, approved Administrator with a permanent password in this backup.');
+    database.exec("INSERT OR IGNORE INTO factor_rules SELECT username FROM staff_accounts WHERE role='administrator' AND password_verifier<>''");
     // A recovered site must never honor a handoff issued on the old site.
-    database.exec("UPDATE staff_accounts SET password_verifier='reset-required' WHERE password_verifier GLOB 'temp-v1$*'");
+    database.exec("UPDATE staff_accounts SET password_verifier='reset-required' WHERE password_verifier GLOB 'temp-v1$*' OR password_verifier GLOB 'recover-v1$*'");
     database.prepare('UPDATE staff_accounts SET disabled=1,revision=revision+1 WHERE disabled=0 AND username<>?').run(reviewer);
     const tables=targetSchema.filter(item=>item.type==='table'&&!skip.has(item.name)).map(item=>item.name);
     const existing=await getLock(query);

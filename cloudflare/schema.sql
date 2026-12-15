@@ -53,3 +53,30 @@ CREATE INDEX IF NOT EXISTS staff_sessions_expiry ON staff_sessions(expires);
 
 CREATE TABLE IF NOT EXISTS app_migrations(version INTEGER PRIMARY KEY,applied INTEGER NOT NULL);
 INSERT OR IGNORE INTO app_migrations VALUES(1,CAST(strftime('%s','now') AS INTEGER)*1000);
+CREATE TABLE IF NOT EXISTS staff_factors(
+  username TEXT PRIMARY KEY REFERENCES staff_accounts(username),
+  sealed TEXT NOT NULL, last_step INTEGER NOT NULL, codes TEXT NOT NULL, stamp TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS factor_rules(name TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS factor_tickets(
+  digest TEXT PRIMARY KEY, expires INTEGER NOT NULL, payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS factor_expiry ON factor_tickets(expires);
+CREATE TABLE IF NOT EXISTS factor_sessions(token TEXT PRIMARY KEY);
+CREATE TRIGGER IF NOT EXISTS factor_cleanup AFTER DELETE ON staff_sessions
+BEGIN DELETE FROM factor_sessions WHERE token=OLD.token; END;
+CREATE TRIGGER IF NOT EXISTS factor_guard BEFORE INSERT ON staff_sessions
+WHEN NOT EXISTS(SELECT 1 FROM factor_sessions WHERE token=NEW.token) AND
+ (EXISTS(SELECT 1 FROM staff_accounts WHERE username=NEW.username AND role='administrator')
+ OR EXISTS(SELECT 1 FROM factor_rules WHERE name IN ('*',NEW.username))
+ OR EXISTS(SELECT 1 FROM staff_factors WHERE username=NEW.username))
+BEGIN SELECT RAISE(ABORT,'Second step required'); END;
+CREATE TRIGGER IF NOT EXISTS factor_tighten AFTER INSERT ON factor_rules WHEN NEW.name='*'
+BEGIN DELETE FROM staff_sessions WHERE token NOT IN (SELECT token FROM factor_sessions); END;
+CREATE TRIGGER IF NOT EXISTS factor_recovery AFTER UPDATE OF password_verifier ON staff_accounts
+WHEN NEW.password_verifier GLOB 'recover-v1$*' OR NEW.password_verifier=''
+BEGIN
+ DELETE FROM staff_factors WHERE username=NEW.username;
+ DELETE FROM staff_sessions WHERE username=NEW.username;
+ INSERT OR IGNORE INTO factor_rules SELECT NEW.username WHERE NEW.password_verifier<>'';
+END;

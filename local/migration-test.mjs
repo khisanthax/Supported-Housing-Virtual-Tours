@@ -5,7 +5,8 @@ import { readFile, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
-import { randomBytes, createHash } from "node:crypto";
+import {appCode} from "../tests/synthetic-totp.mjs";
+import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import worker, { StaffLogin } from "../cloudflare/worker.mjs";
@@ -94,9 +95,12 @@ const env = {
     },
   },
 };
+const objects = new Map();
+const loginPassword = randomBytes(24).toString("hex");
 env.STAFF_LOGIN = {
-  getByName() {
-    const instance = new StaffLogin(null, env);
+  getByName(name) {
+    if (!objects.has(name)) objects.set(name, new StaffLogin({storage:Object.assign(new Map(),{put:Map.prototype.set})},env));
+    const instance = objects.get(name);
     return { fetch: (r) => instance.fetch(r) };
   },
 };
@@ -104,15 +108,8 @@ db.prepare(
   "INSERT INTO staff_accounts(username,password_verifier,role) VALUES(?,?,?)",
 ).run(
   "synthetic-local-compat",
-  hashStaffPassword(randomBytes(24).toString("hex")),
+  hashStaffPassword(loginPassword),
   "administrator",
-);
-const token = randomBytes(32).toString("base64url");
-db.prepare("INSERT INTO staff_sessions VALUES(?,?,?,?)").run(
-  createHash("sha256").update(token).digest("hex"),
-  "synthetic-local-compat",
-  1,
-  Date.now() + 600000,
 );
 let origin,
   uploads = 0;
@@ -148,18 +145,17 @@ const browser = await chromium.launch({ channel: "chromium" }),
   errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.setDefaultTimeout(20000);
-await context.addCookies([
-  {
-    name: "__Host-sht_staff",
-    value: token,
-    domain: "localhost",
-    path: "/",
-    secure: true,
-    httpOnly: true,
-    sameSite: "Strict",
-  },
-]);
 try {
+  await page.goto(origin + "/staff");
+  await page.locator('#sign-in [name=username]').fill("synthetic-local-compat");
+  await page.locator('#sign-in [name=passphrase]').fill(loginPassword);
+  await page.locator('#sign-in button').click();
+  await page.locator('#factor-code').waitFor();
+  await page.locator('#factor-code').fill(appCode(await page.locator('#factor-key').textContent()));
+  await page.getByText('Verify code',{exact:true}).click();
+  await page.locator('#factor-actions').getByText('Done').click();
+  await page.getByRole('button',{name:'Do this later',exact:true}).click();
+  await page.locator('#account-security').waitFor();
   await page.goto(origin + "/staff/migration");
   await page.locator("#migration-files").setInputFiles(path);
   await page.locator("[name=backupPassword]").fill(password);

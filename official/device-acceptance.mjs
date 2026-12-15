@@ -1,3 +1,4 @@
+import {appCode} from '../tests/synthetic-totp.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,readFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -58,11 +59,14 @@ try {
  const call=async(url,status,body,cookie='',method=body?'POST':'GET')=>{
   const jpeg=Buffer.isBuffer(body);
   const r=await mf.dispatchFetch(origin+'/api/'+url,{method,headers:{Origin:origin,Cookie:cookie,'Content-Type':jpeg?'image/jpeg':'application/json'},body:jpeg?body:JSON.stringify(body)});
-  assert.equal(r.status,status,url+' '+(status===r.status?'':await r.text()));
+  assert.equal(r.status,status,url+' returned '+r.status);
   return r;
  };
  await call('official/enroll',200,{username:'owner',password,code});
- const admin=(await call('staff/sign-in',200,{username:'owner',password})).headers.get('set-cookie').split(';')[0];
+ const startOwner=await (await call('staff/sign-in',202,{username:'owner',password})).json();
+ const firstOwner=await call('staff/sign-in',200,{ticket:startOwner.ticket,code:appCode(startOwner.setup)});
+ const ownerCodes=(await firstOwner.json()).issued;
+ const admin=firstOwner.headers.get('set-cookie').split(';')[0];
  const account=action=>call('staff/accounts',200,{username:'tester',action},admin,'PATCH');
  const onboarding=process.argv.find(a=>a.startsWith('--onboard='))?.split('=')[1];
  if (!onboarding) {
@@ -99,6 +103,14 @@ try {
   await p.locator('[name=username]').fill(username);
   await p.locator('[name=passphrase]').fill(password);
   await p.locator('#sign-in button').click();
+  if(username==='owner'){
+    await p.locator('#factor-code').fill(ownerCodes.pop());
+    await p.getByText('Verify code',{exact:true}).click();
+    await p.getByText('Get one replacement code').click();
+    await p.locator('#factor-values').waitFor();
+    assert.equal((await p.locator('#factor-values').textContent()).length,39);
+    await p.locator('#factor-actions').getByText('Done').click();
+  }
   await p.locator('.gallery-card').first().waitFor();
   return p;
  }
@@ -113,6 +125,7 @@ try {
     value:{writeText:async text=>{window.copied=text;}}
   }));
   await owner.locator('#staff-accounts').click();
+  await owner.locator('#second-notice').waitFor();
   await owner.locator('#create [name=username]').fill('tester');
   await owner.locator('#create [name=role]').selectOption(onboarding);
   await owner.locator('#create button').click();
@@ -140,10 +153,59 @@ try {
     assert.equal(await phone.evaluate(async()=> (await fetch('/api/staff/me')).status),401);
     assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   };
+  let spare,protectedFile;
+  const filePassword=randomBytes(20).toString("hex");
+  let fileSecretSent=false;
+  phone.on("request",r=>{if(r.postData()?.includes(filePassword))fileSecretSent=true;});
   const finish=async pw=>{
     await phone.locator('#choose [name=newPassword]').fill(pw);
     await phone.locator('#choose [name=confirmation]').fill(pw);
     await phone.getByRole('button',{name:'Save and sign in'}).click();
+    if(onboarding==='administrator'){
+      const setup=!spare;
+      await phone.locator('#factor-code').waitFor();
+      if(setup){
+        await phone.locator('#factor-step summary').click();
+        assert.ok(await phone.locator('canvas#factor-qr').evaluate(c=>!c.hidden&&c.width>200));
+      }
+      if(setup)await phone.locator('#factor-code').fill(appCode(await phone.locator('#factor-key').textContent()));
+      else{
+        await phone.getByText('Open saved codes').click();
+        const file=phone.locator('#factor-step [type=file]');
+        const unlock=async (buffer,pass)=>{
+          await file.setInputFiles({name:'saved.lt360codes',mimeType:'application/octet-stream',buffer});
+          await phone.getByLabel('File password',{exact:true}).fill(pass);
+          await phone.getByText('Unlock file',{exact:true}).click();
+        };
+        await unlock(protectedFile,filePassword+'wrong');
+        await phone.getByText(/Could not open this file/).waitFor();
+        const corrupt=Buffer.from(protectedFile);corrupt[corrupt.length-1]^=1;
+        await unlock(corrupt,filePassword);
+        await phone.locator('#factor-step details button:enabled').first().waitFor();
+        await phone.getByText(/Could not open this file/).waitFor();
+        assert.equal(await phone.getByText(/Use code 1/).count(),0);
+        await unlock(protectedFile,filePassword);
+        await phone.getByText(/Use code 1/).click();
+        assert.ok(await phone.locator('#factor-code').inputValue()===spare);
+      }
+      await phone.getByText('Verify code',{exact:true}).click();
+      if(setup){
+        await phone.locator('#factor-values').waitFor();
+        const list=(await phone.locator('#factor-values').textContent()).split('\n');
+        assert.equal(list.length,8);
+        spare=list[0];
+        assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        const wait=phone.waitForEvent('download');
+        await phone.getByText('Download codes').click();
+        await phone.getByLabel('File password',{exact:true}).fill(filePassword);
+        await phone.getByLabel('Repeat file password').fill(filePassword);
+        await phone.getByText('Save encrypted file').click();
+        const receiptFile=await wait;
+        protectedFile=await readFile(await receiptFile.path());
+        assert.ok(!list.some(s=>protectedFile.includes(s))&&!protectedFile.includes(filePassword));
+        await phone.locator('#factor-actions').getByText('Done').click();
+      }else await phone.getByText('Do this later').click();
+    }
     await phone.locator('#change-password').waitFor();
     assert.equal(await phone.evaluate(async()=> (await fetch('/api/staff/accounts')).status),onboarding==='administrator'?200:403);
   };
@@ -152,6 +214,11 @@ try {
   await signIn(temp);
   await signIn(temp); // Abandon the first challenge and start over.
   await finish(chosen);
+  if(onboarding==='administrator'){
+    await owner.reload();
+    await owner.getByText(/tester.*App set up/).waitFor();
+    assert.ok(await owner.locator('#second-notice').isHidden());
+  }
   await phone.locator('#change-password').click();
   await phone.locator('#personal [name=password]').fill(chosen);
   await phone.locator('#personal [name=newPassword]').fill(again);
@@ -165,7 +232,24 @@ try {
   assert.ok(replacement!==temp);
   assert.equal(await phone.evaluate(async()=> (await fetch('/api/staff/me')).status),401);
   await signIn(replacement);
-  await finish(fresh());
+  const last=fresh();
+  await finish(last);
+  await phone.locator('#account-security').click();
+  await phone.locator('#factor-step [name=password]').waitFor();
+  if(onboarding==='editor'){
+    await phone.locator('#factor-step [name=password]').fill(last);
+    await phone.getByText('Set up authenticator',{exact:true}).click();
+    await phone.locator('#factor-code').waitFor();
+    await phone.locator('#factor-code').fill(appCode(await phone.locator('#factor-key').textContent()));
+    await phone.getByText('Verify code',{exact:true}).click();
+    await phone.locator('#factor-values').waitFor();
+    await phone.locator('#factor-actions').getByText('Done').click();
+    await phone.locator('#account-security').waitFor();
+  }else{
+    assert.ok((await phone.locator('#factor-step').textContent()).includes('7 unused'));
+    await phone.locator('#factor-actions').getByText('Cancel').click();
+  }
+  assert.equal(fileSecretSent,false);
   assert.ok(await phone.evaluate(()=>localStorage.length===0 && sessionStorage.length===0));
   assert.deepEqual(errors,[]);
   console.log('PASS',onboarding,'desktop issuance, simulated copy, mobile restart, private password, self-change, reset and access');

@@ -1,3 +1,4 @@
+import {appCode} from '../tests/synthetic-totp.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,readFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -52,7 +53,7 @@ const send=async(mf,host,url,{method='GET',body,contentType='application/json',c
     ...(body===undefined?{}:{body:contentType==='application/json'?JSON.stringify(body):body})});
 const expect=async(mf,host,url,status,options)=>{
   const reply=await send(mf,host,url,options);
-  assert.equal(reply.status,status,url+' '+(reply.status===status?'':await reply.clone().text()));
+  assert.equal(reply.status,status,url+' returned '+reply.status);
   return reply;
 };
 const toSite=async (mf,siteOrigin)=>{
@@ -125,7 +126,7 @@ try {
   assert.equal((await expect(expired,origin,'/',303)).headers.get('Location'),'/staff');
   await expect(expired,origin,'/api/official/enroll',409,recoveryInput);
   assert.equal((await expiredDb.prepare('SELECT count(*) n FROM staff_accounts').first()).n,1);
-  await expect(expired,origin,'/api/staff/sign-in',200,{method:'POST',body:{username:'recovery-owner',password}});
+  await expect(expired,origin,'/api/staff/sign-in',202,{method:'POST',body:{username:'recovery-owner',password}});
   const raced=await Promise.all(['owner','other'].map(username=>send(first,origin,'/api/official/enroll',{method:'POST',body:{code,username,password}})));
   assert.deepEqual(raced.map(item=>item.status).sort(),[200,409]);
   const admin=(await site.query('SELECT username FROM staff_accounts'))[0].username;
@@ -134,8 +135,13 @@ try {
   assert.equal((await site.query('SELECT count(*) n FROM staff_accounts'))[0].n,1);
   await expect(first,restoredOrigin,'/staff',403);
   await expect(second,restoredOrigin,'/api/official/enroll',403,{method:'POST',body:{code,username:'outsider',password}});
+  const reserve=[];
   const login=async(mf,host)=>{
-    const reply=await expect(mf,host,'/api/staff/sign-in',200,{method:'POST',body:{username:admin,password}});
+    const start=await expect(mf,host,'/api/staff/sign-in',202,{method:'POST',body:{username:admin,password}});
+    assert.ok(!start.headers.get('set-cookie'));
+    const {ticket,setup}=await start.json();
+    const reply=await expect(mf,host,'/api/staff/sign-in',200,{method:'POST',body:{ticket,code:setup?appCode(setup):reserve.pop()}});
+    if(mf===first&&setup)reserve.push(...(await reply.clone().json()).issued);
     return reply.headers.get('Set-Cookie').split(';')[0];
   };
   const cookie=await login(first,origin);
@@ -260,7 +266,28 @@ try {
   assert.deepEqual(await target.query('SELECT * FROM access_history'),savedAudit);
   for(const id of Object.values(photos))assert.deepEqual(await target.readImage(id),id===legacyKey?cleanSource:await site.readImage(id));
   assert.deepEqual(await site.readImage(legacyKey),legacyBytes);
-  const newCookie=await login(second,restoredOrigin);
+  assert.equal((await target.query("SELECT count(*) n FROM staff_factors"))[0].n,0);
+  assert.equal((await target.query("SELECT count(*) n FROM factor_tickets"))[0].n,0);
+  assert.ok((await target.query("SELECT * FROM factor_rules WHERE name=?",[admin])).length);
+  await expect(second,restoredOrigin,'/api/staff/sign-in',403,{method:'POST',body:{username:admin,password}});
+  // Operator authority is separate from possession of the archived password.
+  const temporary=randomBytes(24).toString('hex');
+  const recoverySql=execFileSync(process.execPath,[join(root,'cloudflare/bootstrap-password-admin.mjs'),admin,'--recover'],
+    {encoding:'utf8',input:temporary,windowsHide:true});
+  assert.ok(!recoverySql.includes(temporary));
+  await target.db.exec(recoverySql.replace(/\s+/g,' '));
+  const restoredStart=await expect(second,restoredOrigin,'/api/staff/sign-in',202,{method:'POST',body:{username:admin,password:temporary}});
+  assert.ok((await restoredStart.json()).changeRequired);
+  const changed=randomBytes(24).toString('hex');
+  const restoredPrompt=await expect(second,restoredOrigin,'/api/staff/sign-in',202,{method:'POST',body:{
+    username:admin,password:temporary,newPassword:changed,confirmation:changed
+  }});
+  const {ticket,setup}=await restoredPrompt.json();
+  assert.ok(setup);
+  await expect(second,restoredOrigin,'/api/staff/sign-in',400,{method:'POST',body:{ticket,code:reserve[0]}});
+  const restoredLogin=await expect(second,restoredOrigin,'/api/staff/sign-in',200,{method:'POST',body:{ticket,code:appCode(setup)}});
+  const newCookie=restoredLogin.headers.get('Set-Cookie').split(';')[0];
+  await expect(second,restoredOrigin,'/api/staff/sign-in',401,{method:'POST',body:{username:admin,password:temporary}});
   await expect(second,restoredOrigin,'/api/staff/drafts/'+apartment.id,200,{cookie:newCookie});
   await expect(second,restoredOrigin,'/api/staff/drafts/'+apartment.id,401,{cookie});
   await expect(second,restoredOrigin,'/api/official/enroll',409,{method:'POST',body:{code:otherCode,username:'cannot-reset',password}});
@@ -392,6 +419,23 @@ try {
       await page.getByRole('link',{name:'Sign in to LevelTwo360'}).click();
       await page.getByRole('button',{name:'Sign in',exact:true}).waitFor();
       await page.waitForLoadState('networkidle');
+      await page.locator('#sign-in [name=username]').fill('browser-owner');
+      await page.locator('#sign-in [name=passphrase]').fill(password);
+      await page.getByRole('button',{name:'Sign in',exact:true}).click();
+      await page.locator('#factor-code').waitFor();
+      const manual=await page.locator('#factor-key').textContent();
+      assert.equal(manual.length,32);
+      await page.locator('#factor-code').fill(appCode(manual));
+      await page.getByText('Verify code',{exact:true}).click();
+      await page.locator('#factor-values').waitFor();
+      await page.emulateMedia({media:'print'});
+      assert.ok(await page.locator('#factor-values').isVisible());
+      assert.ok(!await page.locator('#sign-in').isVisible());
+      await page.emulateMedia({media:'screen'});
+      await page.locator('#factor-actions').getByText('Done').click();
+      await page.getByText('Create second administrator',{exact:true}).click();
+      await page.locator('#second-notice').waitFor();
+      assert.equal(await page.locator('#create [name=role]').inputValue(),'administrator');
       assert.deepEqual(failures,[]);
       console.log('Option A Chromium acceptance passed at a 390 px viewport.');
     }finally{

@@ -5,6 +5,7 @@ import('/offline/offline-store.js').then(async ({storage}) => {
   if (r.status === 401) await storage('clear');
 }).catch(() => {});
 
+import {challenge} from './factor-ui.js';
 const form = document.querySelector('#sign-in');
 const choose = document.querySelector('#choose');
 const help = document.querySelector('#help');
@@ -61,6 +62,11 @@ async function submit(event) {
         return;
       }
       message.textContent = data.error;
+      return;
+    }
+    if (response.status === 202 && data.ticket) {
+      restart();
+      await challenge(data,restart);
       return;
     }
     if (response.status === 202 && data.changeRequired) {

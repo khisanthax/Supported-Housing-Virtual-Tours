@@ -67,6 +67,8 @@ for(const [id,actionName]of [['uploads-add','add'],['uploads-remove','remove']])
 
 if (access.passwordAccounts) {
   const dialog = $('password-dialog'), form = $('personal');
+  $('account-security').hidden=false;
+  $('account-security').onclick=()=>operate(async()=>{const {settings}=await import('./factor-ui.js');await settings();});
   $('change-password').hidden = false;
   $('change-password').onclick = () => dialog.showModal();
   $('cancel-change').onclick = () => dialog.close();

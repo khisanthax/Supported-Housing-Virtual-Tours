@@ -1,5 +1,7 @@
 # First apartment and Fold 7 handoff
 
+**Authenticator review build.** Test with made-up accounts first. Sign in, scan the square or type the key and save the eight emergency codes. Pick a second Administrator or choose to do this later. Test both people on agency phones. Try a fresh code, a used code, one emergency code, a new list and a replacement phone. Ask IT to try the owner recovery steps on a spare test site. Never send screenshots of keys or codes. Test guest access separately.
+
 The existing hosted application remains a synthetic pilot. Workers Free was reconfirmed in the authenticated dashboard on 5 November 2026: **Free · $0 · Current plan**. No upgrade or billing action was taken.
 
 ## Approved device scope (9 November 2026)

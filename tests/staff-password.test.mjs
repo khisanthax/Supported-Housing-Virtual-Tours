@@ -53,7 +53,10 @@ test('password bootstrap reads stdin and only inserts an administrator into an e
     const account = database.prepare('SELECT * FROM staff_accounts').get();
     assert.equal(account.username, 'ada.l');
     assert.equal(account.role, 'administrator');
-    assert.equal(verifyStaffPassword(password, account.password_verifier), true);
+    assert.equal(verifyStaffPassword(password, account.password_verifier), false);
+    const temporary=/^temp-v1\$(\d+)\$(.+)$/.exec(account.password_verifier);
+    assert.ok(temporary && Number(temporary[1])>Date.now());
+    assert.equal(verifyStaffPassword(password,temporary[2]),true);
 
     database.exec(bootstrap.stdout.replace("'ada.l'", "'another'"));
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM staff_accounts').get().count, 1);
@@ -76,7 +79,10 @@ test('operator recovery resets only an existing administrator and invalidates it
     const account=database.prepare("SELECT * FROM staff_accounts WHERE username='admin'").get();
     assert.equal(account.revision,8);
     assert.equal(account.disabled,0);
-    assert.equal(verifyStaffPassword(password,account.password_verifier),true);
+    const match=/^recover-v1\$(\d+)\$(.+)$/.exec(account.password_verifier);
+    assert.ok(match && Number(match[1])>Date.now()+86300000 && Number(match[1])<=Date.now()+86400000);
+    assert.equal(verifyStaffPassword(password,match[2]),true);
+    assert.equal(verifyStaffPassword(password,account.password_verifier),false);
     for(const username of ['editor','missing']) database.exec(recover(username).stdout);
     assert.equal(database.prepare("SELECT password_verifier FROM staff_accounts WHERE username='editor'").get().password_verifier,'unchanged');
     assert.equal(database.prepare('SELECT COUNT(*) AS n FROM staff_accounts').get().n,2);

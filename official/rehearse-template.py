@@ -17,7 +17,8 @@ archive = git(template, "archive", "--format=zip", TEMPLATE)
 output.mkdir(parents=True, exist_ok=False)
 with zipfile.ZipFile(io.BytesIO(archive)) as source:
     source.extractall(output)
-extras = {"cloudflare/staff-login.js", "cloudflare/bootstrap-password-admin.mjs",
+extras = {"cloudflare/staff-mfa.mjs", "cloudflare/factor-ui.js", "official/migrations/0009_staff_mfa.sql",
+          "cloudflare/staff-login.js", "cloudflare/bootstrap-password-admin.mjs",
           "docs/compliance/disposal.md"}
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)

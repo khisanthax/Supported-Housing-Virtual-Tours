@@ -1,5 +1,7 @@
 # Limited LevelTwo360 agency pilot
 
+**Authenticator review build.** Test with made-up accounts first. Sign in, scan the square or type the key and save the eight emergency codes. Pick a second Administrator or choose to do this later. Test both people on agency phones. Try a fresh code, a used code, one emergency code, a new list and a replacement phone. Ask IT to try the owner recovery steps on a spare test site. Never send screenshots of keys or codes. Test guest access separately.
+
 **Review build.** Use fake rooms. In Manage staff accounts open **Permissions, device rules and access history → Device and storage**. Set offline hours to 0 until IT approves the phones. Try disabling a test user on two browsers. Check cleanup twice. A full restore must leave only the approved reviewer active.
 
 ## First day with your test site

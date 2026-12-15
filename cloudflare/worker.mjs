@@ -1,3 +1,4 @@
+import {factors} from './staff-mfa.mjs';
 import {cleanJpeg} from '../dist/photo-privacy.js';
 import {cleanTour} from '../dist/private-tour.js';
 import {release} from './release.mjs';
@@ -93,7 +94,7 @@ async function json(request,max=131072) {
 
 // The prefix is part of the verifier, so older code cannot accept a temporary
 // credential as a permanent login. No new table, cookie or stored bearer token.
-const temporaryRecord = /^temp-v1\$(\d{13})\$(scrypt-v1\$.+)$/;
+const temporaryRecord = /^(?:temp|recover)-v1\$(\d{13})\$(scrypt-v1\$.+)$/;
 async function issueTemporary(env,url,diag,reserveHash) {
   await reserveHash();
   const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -140,7 +141,7 @@ async function handleRequest(request,env,privateStaffOnly=false) {
     if (privateStaffOnly && env.STAFF_AUTH_MODE==='password' && new URL(request.url).origin===passwordWorkOrigin) {
       return await passwordWork(request);
     }
-    const response=await route(request,env,privateStaffOnly,diagnostic);
+    const response=await route(request,env,privateStaffOnly,diagnostic,envelope);
     if(envelope?.action==='uploads.save'&&response.ok){const result=await response.clone().json();if(Number.isInteger(result.uploadedCount)&&result.uploadedCount>0&&result.uploadedCount<=12)envelope.action='uploads.saved.'+result.uploadedCount;}
     if(envelope&&diagnostic?.share)envelope.resource??=diagnostic.share;
     if(envelope){if(!envelope.resource&&response.ok&&response.headers.get('Content-Type')?.includes('application/json')){const result=await response.clone().json();if(idPattern.test(result.id??''))envelope.resource=result.id;}markDiagnosticResource(diagnostic,envelope);try{const auditId=await recordActivity(env.DB.withSession('first-primary'),envelope,response.status);if(diagnostic)diagnostic.auditId=auditId;}catch{diagnostic?.mark('database',{status:500});}}
@@ -167,17 +168,29 @@ export default {
 
 export class StaffLogin {
   constructor(_state,env) {
+    // A private, persistent wrapping key per installation. Never export it to
+    // D1, application backups or the browser. Only the fixed MFA actor uses it.
+    let key;
     this.env=env;
+    this.factorKey=()=>key??=(async()=>{
+      const storage=_state.storage;
+      const stored=await storage.get('factor-key-v1');
+      if(stored)return Buffer.from(stored,'hex');
+      const fresh=randomBytes(32);
+      await storage.put('factor-key-v1',fresh.toString('hex'));
+      return fresh;
+    })().catch(error=>{key=null;throw error;});
   }
 
   fetch(request) {
-    if (this.env.OFFICIAL_DEPLOY === '1' && new URL(request.url).origin !== passwordWorkOrigin)
-      return officialRequest(request,this.env,(r,e)=>handleRequest(r,e,true),null,true);
-    return handleRequest(request,this.env,true);
+    const env={...this.env,factorKey:this.factorKey};
+    if (env.OFFICIAL_DEPLOY === '1' && new URL(request.url).origin !== passwordWorkOrigin)
+      return officialRequest(request,env,(r,e)=>handleRequest(r,e,true),null,true);
+    return handleRequest(request,env,true);
   }
 }
 
-async function route(request,env,privateStaffOnly,diag=null) {
+async function route(request,env,privateStaffOnly,diag=null,envelope=null) {
   const url=new URL(request.url);
   const local = env.LOCAL_SYNTHETIC_ONLY==='1' && ['localhost','127.0.0.1'].includes(url.hostname);
   const pilot = env.SYNTHETIC_EDGE_PILOT==='1' && url.protocol==='https:' &&
@@ -195,10 +208,17 @@ async function route(request,env,privateStaffOnly,diag=null) {
   const accountList=passwordAccounts && method==='GET' && path==='/api/staff/accounts';
   const credentialMutation=passwordAccounts && path==='/api/staff/accounts' && ['POST','PATCH'].includes(method);
   const selfChange=passwordAccounts && method==='POST' && path==='/api/staff/change-password';
-  const privateStaffRoute=selfChange || namedLogin || staffDashboard || accountList || credentialMutation;
+  const factorRoute=passwordAccounts && (namedLogin || path==='/api/staff/mfa' || (credentialMutation && method==='PATCH'));
+  const privateStaffRoute=factorRoute || selfChange || namedLogin || staffDashboard || accountList || credentialMutation;
   const privateTourRoute=env.TOUR_API_BACKEND==='durable-object' &&
     (/^\/api\/(staff|guest)\//.test(path) || /^\/guest\/tour\//.test(path));
   if (privateStaffOnly && !privateStaffRoute && !privateTourRoute) fail(404,'Not found.');
+  if(!privateStaffOnly && factorRoute){
+    if(!env.STAFF_LOGIN) fail(503,'Staff service is temporarily unavailable.');
+    const forwarded=new Request(request);
+    forwarded.headers.set('X-Staff-Login-Client',request.headers.get('CF-Connecting-IP') || 'local');
+    return env.STAFF_LOGIN.getByName('staff-mfa-v1').fetch(forwarded);
+  }
   if (!privateStaffOnly && privateTourRoute) {
     if (!env.STAFF_LOGIN) fail(503,'Tour service is temporarily unavailable.');
     const forwarded=new Request(request);
@@ -240,7 +260,10 @@ async function route(request,env,privateStaffOnly,diag=null) {
     const account=await one(`SELECT a.username,a.role,a.revision${passwordAccounts?'':',a.firebase_uid'} FROM ${staffSessionTable} s
       JOIN ${staffAccountTable} a USING(username)
       WHERE s.token=? AND s.expires>? AND a.disabled=0 AND s.revision=a.revision
-        ${passwordAccounts?"AND a.password_verifier GLOB 'scrypt-v1$*'":''}`,staffTokenHash,now);
+        ${passwordAccounts?`AND a.password_verifier GLOB 'scrypt-v1$*'
+        AND (EXISTS(SELECT 1 FROM factor_sessions WHERE token=s.token)
+          OR (a.role='editor' AND NOT EXISTS(SELECT 1 FROM factor_rules WHERE name IN ('*',a.username))
+           AND NOT EXISTS(SELECT 1 FROM staff_factors WHERE username=a.username)))`:''}`,staffTokenHash,now);
     if (!account || opaqueStaffCookie) return account;
     // Existing JWT-bearing sessions retain their original validation until they expire.
     const claims=await verifyFirebaseToken(staffCredential.slice(44),env.FIREBASE_PROJECT_ID,Date.now());
@@ -318,7 +341,7 @@ async function route(request,env,privateStaffOnly,diag=null) {
   if (method==='GET' && /^\/offline\/(?:app\.webmanifest|sw\.js|offline(?:-store)?\.js|offline\.css|icon-(?:192|512)\.png|styles\.css|app\.js|tour-data\.js|room-grid\.js|builder-data\.js|graph-tour\.js|layout-state\.js|vendor\/marzipano\.js)?$/.test(path)) {
     return asset(path==='/offline/'?'/offline/index.html':path);
   }
-  if (method==='GET' && /^\/sharing\/(sharing\.css|guest\.js|request-recovery\.js|staff-login\.js)$/.test(path)) return asset(path);
+  if (method==='GET' && /^\/sharing\/(sharing\.css|guest\.js|request-recovery\.js|staff-login\.js|qr\.js|factor-ui\.js)$/.test(path)) return asset(path);
   if (method==='GET' && ['/sharing/diagnostics.js','/sharing/migration.js','/sharing/uploads.js','/sharing/uploads.css','/sharing/gallery.js','/sharing/qr.js','/sharing/sharing-gallery.css','/sharing/access-ui.js'].includes(path)) { await requireStaff(); return asset(path); }
   if (method==='GET' && (/^\/sharing\/(staff|worker-import)\.js$/.test(path) || path.startsWith('/staff/editor/'))) {
     await requireStaff();
@@ -328,6 +351,9 @@ async function route(request,env,privateStaffOnly,diag=null) {
     await requireGuest();
     return asset(path);
   }
+  const mfa=passwordAccounts?factors({db,one,stmt,output,throttle,staffTokenHash,
+    keyForSite:env.factorKey,site:env.INSTALLATION_ID||url.origin,
+    sessionReply:(token,data)=>output(data,200,setCookie(staffCookie,token,3600,true))}):null;
   const hashBucket=()=>attemptBucket('password-staff-global','all');
   async function reserveHash() {
     const slot=await one(attemptSql.replace('count<8','count<32'),hashBucket());
@@ -346,6 +372,10 @@ async function route(request,env,privateStaffOnly,diag=null) {
         await enforceStaffRequest(await createPolicyStore(db).principal(current),method,path);
       }
       const input=await json(request,6144);
+      if(namedLogin && mfa && input.ticket){
+        await requireCurrentSchema();
+        return mfa.finish(input,username=>{if(envelope)envelope.username=username;});
+      }
       if(selfChange && 'username' in input)fail(400,'Change only your own password.');
       const username=current?.username ?? normalizeUsername(input.username);
       const throttleScope=passwordAccounts?'password-staff':'staff';
@@ -398,6 +428,10 @@ async function route(request,env,privateStaffOnly,diag=null) {
           // Charge the second derivation to the same global work budget.
           await reserveHash();
           const next=await derivePassword(env,url,'hash',{password:input.newPassword},diag);
+          if(pending){
+            const challenge=await mfa.begin(username,account.revision,next.verifier,Number(pending[1]));
+            if(challenge)return challenge;
+          }
           const at=Date.now();
           if (pending && at>=Number(pending[1])) fail(401,expired);
           const token=secret();
@@ -409,13 +443,17 @@ async function route(request,env,privateStaffOnly,diag=null) {
               WHERE username=? AND disabled=0 AND revision=? AND password_verifier=? ${guard}`,
               next.verifier,username,account.revision,account.password_verifier,
               ...(selfChange?[staffTokenHash,username,current.revision,at]:[])),
+            ...(selfChange && await one('SELECT 1 FROM factor_sessions WHERE token=?',staffTokenHash)
+              ? [stmt('INSERT INTO factor_sessions SELECT ? WHERE changes()=1',hash(token))]:[]),
             stmt(`INSERT INTO staff_sessions SELECT ?,username,revision,? FROM staff_accounts
               WHERE username=? AND changes()=1`,hash(token),at+hour,username),
             stmt('DELETE FROM staff_sessions WHERE username=? AND revision<=? AND changes()=1',username,account.revision)
           ]);
-          if (!result[0].meta.changes || !result[1].meta.changes) fail(409,'The account changed. Sign in again with the latest password.');
+          if (!result[0].meta.changes || !result.at(-2).meta.changes) fail(409,'The account changed. Sign in again with the latest password.');
           return output({ok:true},200,setCookie(staffCookie,token,3600,true));
         }
+        const challenge=await mfa.begin(username,account.revision);
+        if(challenge)return challenge;
         expires=Date.now()+hour;
       } else {
         if (!account || account.disabled) fail(401,'Sign-in failed.');
@@ -488,6 +526,17 @@ async function route(request,env,privateStaffOnly,diag=null) {
     async function requireUploadQueue(apartment){if(!requestPrincipal||!idPattern.test(apartment??''))fail(403,'Authorized queued apartment required.');if(!await one("SELECT 1 FROM uploads_gallery,json_each(apartments) WHERE value=?",apartment))fail(403,'This apartment is no longer accepting uploads.');if(await one("SELECT 1 FROM apartment_visibility WHERE apartment=? AND state IN (2,3)",apartment))fail(403,'Apartment is unavailable.');}
     if(path==='/api/staff/uploads'){if(!requestPrincipal)fail(404,'Not found.');const input=method==='PATCH'?await json(request):{};return output(await uploadsApi({db,principal:requestPrincipal,username:account.username,sessionHash:staffTokenHash,method,input,list:async()=>visibleApartments(requestPrincipal,await uploadInventory()),fail}));}
     if(['POST','PATCH','PUT','DELETE'].includes(method))await requireCurrentSchema();
+    if(path==='/api/staff/mfa' && mfa){
+      if(method==='GET')return mfa.info(account);
+      if(method!=='POST')fail(405,'Use your account settings.');
+      const input=await json(request,2048);
+      return mfa.settings(account,input,async a=>{
+        await throttle('factor-password',account.username);
+        await reserveHash();
+        if(!validPass(input.password,1)||!(await derivePassword(env,url,'verify',{password:input.password,verifier:a.password_verifier},diag)).valid)
+          fail(400,'Check your current password.');
+      });
+    }
     if(path==='/api/staff/version'&&method==='GET')return output({...release,build:env.APP_BUILD??release.version,deployment:env.CF_VERSION_METADATA?.id??'unavailable',installedSchema:env.SCHEMA_REQUIRED?Number((await one('SELECT MAX(version) n FROM app_migrations'))?.n??0):null});
     if(path==='/api/staff/events'&&method==='POST'){if(env.DIAGNOSTICS_ENABLED!=='1')return output({accepted:false});await throttle('diagnostic-events',account.username);const b=await json(request,8192);let events;try{events=validateClientEvents(b);}catch{fail(400,'Invalid diagnostic milestones.');}if(b.apartment&&!authorize(requestPrincipal,'apartment.view',{id:b.apartment}).allowed)fail(403,'Apartment not authorized.');if(b.apartment&&!idPattern.test(b.apartment))fail(400,'Invalid apartment identifier.');const d=createDiagnostic(request,env);d.actor=account.username;d.apartment=idPattern.test(b.apartment??'')?b.apartment:null;d.category=b.category;d.events=events;d.stage=events.at(-1).stage;const status=events.some(e=>(e.status??200)>=400)?400:200;const result=d.finish(status);result.operation=b.operation;result.span=b.operation;result.code=status===400?'CLIENT_REPORTED_FAILURE':'CLIENT_MILESTONE';result.saved='unknown';result.cause='unknown';result.message='Browser-reported milestone; server outcome is not inferred.';result.suggestion='Review server spans with the same operation ID before retrying.';await storeDiagnostic(db,result,{source:'browser-reported'});return output({accepted:true});}
     if(path==='/api/staff/diagnostics'){if(account.role!=='administrator')fail(403,'Administrator required.');if(env.DIAGNOSTICS_ENABLED!=='1')fail(503,'Diagnostics are not enabled.');if(method==='GET'){try{return output({...await diagnosticQuery(db,url),configuration:{...release,build:env.APP_BUILD??release.version,deployment:env.CF_VERSION_METADATA?.id??'unavailable',passwordMode:passwordAccounts,privateImages:true,logDailyCap:2000}});}catch{fail(400,'Invalid diagnostic filter or unavailable schema.');}}if(method==='PUT'){const b=await json(request,1024);if(!['off','error','normal','detail'].includes(b.level)||!Number.isInteger(b.days)||b.days<1||b.days>30||!Number.isInteger(b.max_rows)||b.max_rows<100||b.max_rows>10000)fail(400,'Invalid diagnostic settings.');await run('UPDATE diagnostic_settings SET level=?,days=?,max_rows=? WHERE id=1',b.level,b.days,b.max_rows);return output({ok:true});}}
@@ -510,7 +559,7 @@ async function route(request,env,privateStaffOnly,diag=null) {
         try{const result=await db.batch([
           stmt(`UPDATE staff_accounts SET role=?,revision=revision+1 WHERE username=? AND password_verifier<>'' AND revision=?
             AND (?<>'editor' OR role<>'administrator' OR disabled=1 OR EXISTS(
-              SELECT 1 FROM staff_accounts WHERE username<>? AND role='administrator' AND disabled=0 AND password_verifier GLOB 'scrypt-v1$*'))
+              SELECT 1 FROM staff_accounts JOIN staff_factors USING(username) WHERE username<>? AND role='administrator' AND disabled=0 AND password_verifier GLOB 'scrypt-v1$*'))
             AND EXISTS(SELECT 1 FROM staff_accounts a JOIN staff_sessions s USING(username) WHERE a.username=? AND a.role='administrator' AND a.disabled=0 AND s.revision=a.revision AND s.token=? AND s.expires>?)`,role,input.username,input.expectedRevision,role,input.username,account.username,staffTokenHash,Date.now()),
           stmt('INSERT INTO access_history(actor,target,previous,new_value,created) SELECT ?,?,?,?,? WHERE changes()=1',account.username,'role:'+input.username,JSON.stringify({role:target.role}),JSON.stringify({role}),Date.now())
         ]);if(!result[0].meta.changes)fail(409,'Reload and check that another Administrator has set a private password.');}catch(error){fail(409,error.message.includes('Last active')?'The last active Administrator must be preserved.':'Role change could not be saved. Reload.');}return output({ok:true});
@@ -527,7 +576,8 @@ async function route(request,env,privateStaffOnly,diag=null) {
         AND s.token=? AND s.revision=a.revision AND s.expires>?)`;
       const administratorSession=()=>[account.username,account.revision,staffTokenHash,Date.now()];
       if (method==='GET') return output({passwordAccounts,canRetire:!!requestPrincipal,currentUsername:account.username,
-        accounts:await all(`SELECT username,role,disabled ${passwordAccounts?", password_verifier NOT GLOB 'scrypt-v1$*' AS pending, password_verifier='reset-required' AS needsReset":''} FROM ${staffAccountTable} ${passwordAccounts?"WHERE password_verifier<>''":''} ORDER BY username`)});
+        requireStaffMfa:passwordAccounts && !!await one("SELECT 1 FROM factor_rules WHERE name='*'"),
+        accounts:await all(`SELECT username,role,disabled ${passwordAccounts?", EXISTS(SELECT 1 FROM staff_factors WHERE username=staff_accounts.username) AS enrolled, password_verifier NOT GLOB 'scrypt-v1$*' AS pending, password_verifier='reset-required' AS needsReset":''} FROM ${staffAccountTable} ${passwordAccounts?"WHERE password_verifier<>''":''} ORDER BY username`)});
       if (method==='POST') {
         const input=await json(request,2048);
         const username=normalizeUsername(input.username);
@@ -552,6 +602,13 @@ async function route(request,env,privateStaffOnly,diag=null) {
       if (method==='PATCH') {
         const input=await json(request,2048);
         const username=normalizeUsername(input.username);
+        if(passwordAccounts && input.action==='policy'){
+          if(typeof input.required!=='boolean')fail(400,'Choose the Staff rule.');
+          await mfa.administer(account,input,stmt(input.required?
+            "INSERT OR IGNORE INTO factor_rules SELECT '*' WHERE changes()=1":
+            "DELETE FROM factor_rules WHERE name='*' AND changes()=1"));
+          return output({ok:true});
+        }
         if (!usernamePattern.test(username) || username===account.username) fail(400,'Choose another staff account.');
         const reset=input.action==='reset';
         if (passwordAccounts && requestPrincipal && input.action==='retire') {
@@ -563,6 +620,17 @@ async function route(request,env,privateStaffOnly,diag=null) {
           ]);
           if(!result[0].meta.changes)fail(409,'Disable this account first. Check your session and try again.');
           return output({ok:true});
+        }
+        if(passwordAccounts && input.action==='reset-device'){
+          if(input.verified!==true)fail(400,'Check identity outside this site first.');
+          const target=await one("SELECT revision FROM staff_accounts WHERE username=? AND password_verifier<>''",username);
+          if(!target)fail(409,'Choose an existing account.');
+          const issued=await issueTemporary(env,url,diag,reserveHash);
+          const result=await mfa.administer(account,input,stmt(`UPDATE staff_accounts SET password_verifier=?,revision=revision+1
+            WHERE username=? AND revision=? AND changes()=1 AND ${administratorGuard}`,
+            issued.record.replace('temp-v1','recover-v1'),username,target.revision,...administratorSession()));
+          if(!result.meta.changes)fail(409,'Reload and check the account.');
+          return output({ok:true,...issued.receipt});
         }
         if (!['reset','disable','enable'].includes(input.action)) fail(400,'Choose a valid account action.');
         const target=await one(`SELECT ${passwordAccounts?'username,revision':'email'} FROM ${staffAccountTable} WHERE username=?`,username);
@@ -578,7 +646,7 @@ async function route(request,env,privateStaffOnly,diag=null) {
         }
         const result=await run(`UPDATE ${staffAccountTable} SET
           ${passwordAccounts && input.action==='disable' ?
-            "password_verifier=CASE WHEN password_verifier GLOB 'temp-v1$*' THEN 'reset-required' ELSE password_verifier END," : ''}
+            "password_verifier=CASE WHEN password_verifier GLOB 'temp-v1$*' OR password_verifier GLOB 'recover-v1$*' THEN 'reset-required' ELSE password_verifier END," : ''}
           disabled=CASE WHEN ? THEN disabled ELSE ? END,
           revision=revision+1 WHERE username=? ${passwordAccounts?"AND password_verifier<>''":''} AND ${administratorGuard}`,Number(reset),Number(input.action==='disable'),username,...administratorSession());
         if (!result.meta.changes) fail(409,'Account or administrator session changed.');
