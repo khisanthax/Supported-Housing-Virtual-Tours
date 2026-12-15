@@ -1,0 +1,8 @@
+{
+  "name": "leveltwo360-mfa-lab",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@simplewebauthn/server": "14.2.0"
+  }
+}

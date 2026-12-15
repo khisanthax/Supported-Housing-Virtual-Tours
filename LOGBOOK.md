@@ -1,5 +1,14 @@
 # Development log
 
+## 2026-12-15 – LevelTwo360 MFA research on PR #59
+
+Research only on e6967c0 (#59, including #58 e6035bc). Reviewed installation, operator recovery, account revisions, private Worker routing, F08 and agency gates. [Decision, sources, proposed schema and recovery](research/mfa/README.md) · [local samples](research/mfa/results.json).
+
+- GO for a separately reviewed pilot with passwords and user-verified passkeys required for Administrators. Let agencies extend MFA to all staff. TOTP is an option for compatible policies. NO-GO for deployment or hosted Free sign-off.
+- Node 24.12.0 Windows x64, synthetic data. npm test passed 129/129. node --test research/mfa/*.test.mjs passed 11/11 after correcting the sole-Administrator fixture. Both methods covered success, failure, lost device, recovery, replacement, stale challenges and session revocation. Chromium virtual authenticator and a separate local Miniflare Object verified WebAuthn and a TOTP vector.
+- node research/mfa/bench.mjs measured 30 logins each. Password / +TOTP / +passkey mean process CPU 190.1 / 190.1 / 187.5 ms, peak RSS 83.5 / 84.2 / 99.7 MiB, local wall p50 185.1 / 189.6 / 189.4 ms and p95 209.9 / 219.1 / 212.8 ms. Each MFA flow added one public request and one private API invocation with one total scrypt call. No measured hosted MFA CPU, isolate memory, network or human latency.
+- Pending separate authorization and review for production implementation, hosted CPU, concurrent D1 consumption, backup recovery and physical-device checks. No authentication, installer, deployment, plan, template or existing PR changes.
+
 ## 2026-12-14 – Security evidence and operator handoff, draft PR #59
 
 Implementation d9a0a61 on e6035bc (PR #58). Updated recovery comparison to verify only the approved reviewer stays active with intact verifiers. Recovery refuses a missing, Staff or unknown reviewer. Corrected the sign-in page to check for a saved vault before an extra status request after the enrollment browser test timed out. Re-tested using synthetic data only.

@@ -1,0 +1,694 @@
+{
+  "node": "v24.12.0",
+  "platform": "win32",
+  "arch": "x64",
+  "warmupsPerBlock": 2,
+  "summary": [
+    {
+      "kind": "password",
+      "n": 30,
+      "meanCpuMs": 190.1,
+      "medianServerMs": 185.088,
+      "p95ServerMs": 209.894,
+      "medianWallMs": 185.092,
+      "p95WallMs": 209.898,
+      "medianFinishMs": 0,
+      "p95FinishMs": 0,
+      "maxPeakMiB": 83.473,
+      "public": 1,
+      "api": 1,
+      "hash": 1
+    },
+    {
+      "kind": "totp",
+      "n": 30,
+      "meanCpuMs": 190.133,
+      "medianServerMs": 189.497,
+      "p95ServerMs": 218.995,
+      "medianWallMs": 189.611,
+      "p95WallMs": 219.068,
+      "medianFinishMs": 1.003,
+      "p95FinishMs": 1.467,
+      "maxPeakMiB": 84.242,
+      "public": 2,
+      "api": 2,
+      "hash": 1
+    },
+    {
+      "kind": "passkey",
+      "n": 30,
+      "meanCpuMs": 187.467,
+      "medianServerMs": 186.201,
+      "p95ServerMs": 209.467,
+      "medianWallMs": 189.354,
+      "p95WallMs": 212.835,
+      "medianFinishMs": 2.38,
+      "p95FinishMs": 2.819,
+      "maxPeakMiB": 99.73,
+      "public": 2,
+      "api": 2,
+      "hash": 1
+    }
+  ],
+  "blocks": [
+    {
+      "kind": "password",
+      "peakMiB": 83.246,
+      "callsPerLogin": {
+        "public": 1,
+        "api": 1,
+        "hash": 1
+      },
+      "samples": [
+        {
+          "wallMs": 183.072,
+          "serverMs": 183.068,
+          "finishMs": 0,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 209.898,
+          "serverMs": 209.894,
+          "finishMs": 0,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 184.427,
+          "serverMs": 184.421,
+          "finishMs": 0,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 179.451,
+          "serverMs": 179.445,
+          "finishMs": 0,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 180.476,
+          "serverMs": 180.472,
+          "finishMs": 0,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 178.745,
+          "serverMs": 178.738,
+          "finishMs": 0,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 182.661,
+          "serverMs": 182.649,
+          "finishMs": 0,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 194.638,
+          "serverMs": 194.629,
+          "finishMs": 0,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 193.231,
+          "serverMs": 193.228,
+          "finishMs": 0,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 188.92,
+          "serverMs": 188.918,
+          "finishMs": 0,
+          "cpuMs": 187
+        }
+      ]
+    },
+    {
+      "kind": "totp",
+      "peakMiB": 84.242,
+      "callsPerLogin": {
+        "public": 2,
+        "api": 2,
+        "hash": 1
+      },
+      "samples": [
+        {
+          "wallMs": 203.43,
+          "serverMs": 203.365,
+          "finishMs": 1.467,
+          "cpuMs": 204
+        },
+        {
+          "wallMs": 197.873,
+          "serverMs": 197.796,
+          "finishMs": 0.91,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 213.014,
+          "serverMs": 212.951,
+          "finishMs": 1.091,
+          "cpuMs": 204
+        },
+        {
+          "wallMs": 194.469,
+          "serverMs": 194.423,
+          "finishMs": 1.003,
+          "cpuMs": 186
+        },
+        {
+          "wallMs": 183.306,
+          "serverMs": 183.251,
+          "finishMs": 0.852,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 177.913,
+          "serverMs": 177.866,
+          "finishMs": 0.888,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 196.601,
+          "serverMs": 196.549,
+          "finishMs": 1.258,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 201.434,
+          "serverMs": 201.392,
+          "finishMs": 0.903,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 179.228,
+          "serverMs": 179.187,
+          "finishMs": 0.849,
+          "cpuMs": 156
+        },
+        {
+          "wallMs": 189.491,
+          "serverMs": 189.443,
+          "finishMs": 1.097,
+          "cpuMs": 204
+        }
+      ]
+    },
+    {
+      "kind": "passkey",
+      "peakMiB": 99.199,
+      "callsPerLogin": {
+        "public": 2,
+        "api": 2,
+        "hash": 1
+      },
+      "samples": [
+        {
+          "wallMs": 190.21,
+          "serverMs": 187.402,
+          "finishMs": 2.485,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 189.648,
+          "serverMs": 186.782,
+          "finishMs": 2.558,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 222.202,
+          "serverMs": 219.133,
+          "finishMs": 3.195,
+          "cpuMs": 219
+        },
+        {
+          "wallMs": 192.156,
+          "serverMs": 188.696,
+          "finishMs": 2.131,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 181.749,
+          "serverMs": 179.124,
+          "finishMs": 2.199,
+          "cpuMs": 171
+        },
+        {
+          "wallMs": 185.668,
+          "serverMs": 182.721,
+          "finishMs": 1.971,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 185.941,
+          "serverMs": 182.976,
+          "finishMs": 2.38,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 186.813,
+          "serverMs": 183.576,
+          "finishMs": 2.624,
+          "cpuMs": 204
+        },
+        {
+          "wallMs": 194.778,
+          "serverMs": 191.909,
+          "finishMs": 2.476,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 204.908,
+          "serverMs": 201.764,
+          "finishMs": 2.435,
+          "cpuMs": 203
+        }
+      ]
+    },
+    {
+      "kind": "totp",
+      "peakMiB": 83.969,
+      "callsPerLogin": {
+        "public": 2,
+        "api": 2,
+        "hash": 1
+      },
+      "samples": [
+        {
+          "wallMs": 190.169,
+          "serverMs": 190.095,
+          "finishMs": 1.469,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 208.038,
+          "serverMs": 207.982,
+          "finishMs": 0.978,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 187.209,
+          "serverMs": 187.157,
+          "finishMs": 1.01,
+          "cpuMs": 173
+        },
+        {
+          "wallMs": 178.419,
+          "serverMs": 178.372,
+          "finishMs": 1.064,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 179.502,
+          "serverMs": 179.442,
+          "finishMs": 0.867,
+          "cpuMs": 171
+        },
+        {
+          "wallMs": 178.984,
+          "serverMs": 178.93,
+          "finishMs": 0.9,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 175.243,
+          "serverMs": 175.171,
+          "finishMs": 0.997,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 196.818,
+          "serverMs": 196.765,
+          "finishMs": 1.138,
+          "cpuMs": 204
+        },
+        {
+          "wallMs": 200.3,
+          "serverMs": 200.257,
+          "finishMs": 0.754,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 179.571,
+          "serverMs": 179.525,
+          "finishMs": 0.921,
+          "cpuMs": 203
+        }
+      ]
+    },
+    {
+      "kind": "passkey",
+      "peakMiB": 99.73,
+      "callsPerLogin": {
+        "public": 2,
+        "api": 2,
+        "hash": 1
+      },
+      "samples": [
+        {
+          "wallMs": 186.502,
+          "serverMs": 183.594,
+          "finishMs": 2.534,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 179.59,
+          "serverMs": 176.552,
+          "finishMs": 2.102,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 196.568,
+          "serverMs": 193.696,
+          "finishMs": 2.819,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 212.835,
+          "serverMs": 209.467,
+          "finishMs": 2.259,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 189.354,
+          "serverMs": 186.175,
+          "finishMs": 2.257,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 187.618,
+          "serverMs": 184.725,
+          "finishMs": 2.351,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 184.032,
+          "serverMs": 180.94,
+          "finishMs": 2.402,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 187.862,
+          "serverMs": 185.257,
+          "finishMs": 1.836,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 184.233,
+          "serverMs": 181.634,
+          "finishMs": 2.229,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 200.686,
+          "serverMs": 197.614,
+          "finishMs": 1.845,
+          "cpuMs": 188
+        }
+      ]
+    },
+    {
+      "kind": "password",
+      "peakMiB": 83.473,
+      "callsPerLogin": {
+        "public": 1,
+        "api": 1,
+        "hash": 1
+      },
+      "samples": [
+        {
+          "wallMs": 192.387,
+          "serverMs": 192.383,
+          "finishMs": 0,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 200.288,
+          "serverMs": 200.282,
+          "finishMs": 0,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 214.401,
+          "serverMs": 214.396,
+          "finishMs": 0,
+          "cpuMs": 219
+        },
+        {
+          "wallMs": 198.799,
+          "serverMs": 198.794,
+          "finishMs": 0,
+          "cpuMs": 202
+        },
+        {
+          "wallMs": 185.092,
+          "serverMs": 185.088,
+          "finishMs": 0,
+          "cpuMs": 173
+        },
+        {
+          "wallMs": 182.895,
+          "serverMs": 182.888,
+          "finishMs": 0,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 192.833,
+          "serverMs": 192.82,
+          "finishMs": 0,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 185.511,
+          "serverMs": 185.501,
+          "finishMs": 0,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 195.177,
+          "serverMs": 195.173,
+          "finishMs": 0,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 202.345,
+          "serverMs": 202.341,
+          "finishMs": 0,
+          "cpuMs": 203
+        }
+      ]
+    },
+    {
+      "kind": "passkey",
+      "peakMiB": 99.539,
+      "callsPerLogin": {
+        "public": 2,
+        "api": 2,
+        "hash": 1
+      },
+      "samples": [
+        {
+          "wallMs": 183.375,
+          "serverMs": 180.732,
+          "finishMs": 2.792,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 190.079,
+          "serverMs": 187.472,
+          "finishMs": 2.088,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 181.924,
+          "serverMs": 178.371,
+          "finishMs": 2.349,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 201.677,
+          "serverMs": 198.903,
+          "finishMs": 2.603,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 204.169,
+          "serverMs": 201.101,
+          "finishMs": 2.474,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 182.835,
+          "serverMs": 179.415,
+          "finishMs": 2.113,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 194.157,
+          "serverMs": 191.007,
+          "finishMs": 2.522,
+          "cpuMs": 202
+        },
+        {
+          "wallMs": 202.561,
+          "serverMs": 199.952,
+          "finishMs": 2.429,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 188.757,
+          "serverMs": 186.201,
+          "finishMs": 1.934,
+          "cpuMs": 173
+        },
+        {
+          "wallMs": 204.295,
+          "serverMs": 201.049,
+          "finishMs": 2.449,
+          "cpuMs": 172
+        }
+      ]
+    },
+    {
+      "kind": "password",
+      "peakMiB": 83.199,
+      "callsPerLogin": {
+        "public": 1,
+        "api": 1,
+        "hash": 1
+      },
+      "samples": [
+        {
+          "wallMs": 184.572,
+          "serverMs": 184.563,
+          "finishMs": 0,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 178.002,
+          "serverMs": 177.997,
+          "finishMs": 0,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 197.126,
+          "serverMs": 197.121,
+          "finishMs": 0,
+          "cpuMs": 204
+        },
+        {
+          "wallMs": 196.075,
+          "serverMs": 196.067,
+          "finishMs": 0,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 177.776,
+          "serverMs": 177.772,
+          "finishMs": 0,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 182.937,
+          "serverMs": 182.929,
+          "finishMs": 0,
+          "cpuMs": 171
+        },
+        {
+          "wallMs": 176.48,
+          "serverMs": 176.47,
+          "finishMs": 0,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 177.957,
+          "serverMs": 177.949,
+          "finishMs": 0,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 183.148,
+          "serverMs": 183.146,
+          "finishMs": 0,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 208.684,
+          "serverMs": 208.681,
+          "finishMs": 0,
+          "cpuMs": 203
+        }
+      ]
+    },
+    {
+      "kind": "totp",
+      "peakMiB": 84.094,
+      "callsPerLogin": {
+        "public": 2,
+        "api": 2,
+        "hash": 1
+      },
+      "samples": [
+        {
+          "wallMs": 181.215,
+          "serverMs": 181.163,
+          "finishMs": 1.375,
+          "cpuMs": 172
+        },
+        {
+          "wallMs": 188.48,
+          "serverMs": 188.422,
+          "finishMs": 1.192,
+          "cpuMs": 203
+        },
+        {
+          "wallMs": 196.498,
+          "serverMs": 196.438,
+          "finishMs": 0.979,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 182.732,
+          "serverMs": 182.679,
+          "finishMs": 1.166,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 185.679,
+          "serverMs": 185.618,
+          "finishMs": 0.89,
+          "cpuMs": 188
+        },
+        {
+          "wallMs": 189.611,
+          "serverMs": 189.497,
+          "finishMs": 1.341,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 192.02,
+          "serverMs": 191.952,
+          "finishMs": 1.328,
+          "cpuMs": 187
+        },
+        {
+          "wallMs": 230.972,
+          "serverMs": 230.907,
+          "finishMs": 1.113,
+          "cpuMs": 219
+        },
+        {
+          "wallMs": 219.068,
+          "serverMs": 218.995,
+          "finishMs": 1.329,
+          "cpuMs": 204
+        },
+        {
+          "wallMs": 205.785,
+          "serverMs": 205.732,
+          "finishMs": 0.985,
+          "cpuMs": 202
+        }
+      ]
+    }
+  ]
+}
