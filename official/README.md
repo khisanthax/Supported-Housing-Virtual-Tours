@@ -75,9 +75,9 @@ Ask the agency’s Cloudflare owner to help. They must check the person’s iden
 
 The site owner can use Node 24 and `cloudflare/bootstrap-password-admin.mjs USERNAME --recover`. Check the person with a second trusted agency contact. Feed a fresh random temporary password through protected standard input. Never put it on the command line. Save the output in a private file outside the project. It holds a password check. Use the agency’s approved D1 tool to run that file on the right database. Check that `recovered_administrators` is exactly 1. Remove the file safely. Give the password only to the person you checked. It lasts 24 hours from when you made the file. The person must choose a different password, set up an app and save new codes. Old sign-ins, the old app and old codes stop working. This tool enables the account. Do not use it for routine resets.
 
-## Backups and recovery
-
 **Do not switch back to software that lacks two-step sign-in.** Keep a working version that supports your app and emergency codes. Use a matching backup tool.
+
+## Backups and recovery
 
 The [pilot checklist](PILOT.md) includes common installation issues, who handles recovery and what to verify before sharing tours.
 
