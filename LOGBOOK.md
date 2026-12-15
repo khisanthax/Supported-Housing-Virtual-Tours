@@ -1,5 +1,11 @@
 # Development log
 
+## 2026-12-15 – Encrypted emergency downloads, draft PR #62
+
+Follow-up to 02ec370. Independent workflow review flagged a readable downloaded file on shared devices. Replaced it with a browser-only encrypted .lt360codes file. Download uses a separate confirmed password. The app-code step can open that file locally and pick a code without showing a list of full values. The site still stores only digests. The printed copy still needs physical protection. See STAFF.md, official/README.md and DEPLOYMENT.md.
+
+Rebuilt the assets. The local Administrator desktop and 390 px Chromium flow passed with encrypted download, absence of readable codes and file password, rejection of the wrong password and a changed byte, a successful unlock after an ordinary password reset, and no file password in observed requests. The network receives only the selected emergency proof when the user submits it. Repeat package checks and GitHub Actions on the pushed head. Pending hosted measurements and physical testing as above.
+
 ## 2026-12-15 – PR #62 unpublished package and migration checks
 
 617c736 implementation, installer documentation fixes 6599228 and 96c8cd8. The pinned public copy omits a pilot link. Moving the new rollback safeguard into the recovery section resolved both documentation conflicts. Built a local unpublished review package at 96c8cd8. Offline dependency install, notices and generated-asset checks, migrations, initial owner authentication, second-Administrator shortcut, restore with mandatory operator handoff, separate storage, compatible rollback and all three device/onboarding browser runs passed. No change to the public installation.

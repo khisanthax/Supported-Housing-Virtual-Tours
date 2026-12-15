@@ -153,7 +153,10 @@ try {
     assert.equal(await phone.evaluate(async()=> (await fetch('/api/staff/me')).status),401);
     assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   };
-  let spare;
+  let spare,protectedFile;
+  const filePassword=randomBytes(20).toString("hex");
+  let fileSecretSent=false;
+  phone.on("request",r=>{if(r.postData()?.includes(filePassword))fileSecretSent=true;});
   const finish=async pw=>{
     await phone.locator('#choose [name=newPassword]').fill(pw);
     await phone.locator('#choose [name=confirmation]').fill(pw);
@@ -165,8 +168,26 @@ try {
         await phone.locator('#factor-step summary').click();
         assert.ok(await phone.locator('canvas#factor-qr').evaluate(c=>!c.hidden&&c.width>200));
       }
-      const code=setup?appCode(await phone.locator('#factor-key').textContent()):spare;
-      await phone.locator('#factor-code').fill(code);
+      if(setup)await phone.locator('#factor-code').fill(appCode(await phone.locator('#factor-key').textContent()));
+      else{
+        await phone.getByText('Open saved codes').click();
+        const file=phone.locator('#factor-step [type=file]');
+        const unlock=async (buffer,pass)=>{
+          await file.setInputFiles({name:'saved.lt360codes',mimeType:'application/octet-stream',buffer});
+          await phone.getByLabel('File password',{exact:true}).fill(pass);
+          await phone.getByText('Unlock file',{exact:true}).click();
+        };
+        await unlock(protectedFile,filePassword+'wrong');
+        await phone.getByText(/Could not open this file/).waitFor();
+        const corrupt=Buffer.from(protectedFile);corrupt[corrupt.length-1]^=1;
+        await unlock(corrupt,filePassword);
+        await phone.locator('#factor-step details button:enabled').first().waitFor();
+        await phone.getByText(/Could not open this file/).waitFor();
+        assert.equal(await phone.getByText(/Use code 1/).count(),0);
+        await unlock(protectedFile,filePassword);
+        await phone.getByText(/Use code 1/).click();
+        assert.ok(await phone.locator('#factor-code').inputValue()===spare);
+      }
       await phone.getByText('Verify code',{exact:true}).click();
       if(setup){
         await phone.locator('#factor-values').waitFor();
@@ -176,9 +197,12 @@ try {
         assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         const wait=phone.waitForEvent('download');
         await phone.getByText('Download codes').click();
+        await phone.getByLabel('File password',{exact:true}).fill(filePassword);
+        await phone.getByLabel('Repeat file password').fill(filePassword);
+        await phone.getByText('Save encrypted file').click();
         const receiptFile=await wait;
-        const text=await readFile(await receiptFile.path(),'utf8');
-        assert.ok(list.every(s=>text.includes(s)));
+        protectedFile=await readFile(await receiptFile.path());
+        assert.ok(!list.some(s=>protectedFile.includes(s))&&!protectedFile.includes(filePassword));
         await phone.locator('#factor-actions').getByText('Done').click();
       }else await phone.getByText('Do this later').click();
     }
@@ -225,6 +249,7 @@ try {
     assert.ok((await phone.locator('#factor-step').textContent()).includes('7 unused'));
     await phone.locator('#factor-actions').getByText('Cancel').click();
   }
+  assert.equal(fileSecretSent,false);
   assert.ok(await phone.evaluate(()=>localStorage.length===0 && sessionStorage.length===0));
   assert.deepEqual(errors,[]);
   console.log('PASS',onboarding,'desktop issuance, simulated copy, mobile restart, private password, self-change, reset and access');

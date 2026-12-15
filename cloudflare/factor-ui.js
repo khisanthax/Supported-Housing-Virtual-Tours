@@ -81,19 +81,101 @@ async function post(path,data){
   return result;
 }
 const gallery=()=>location.replace('/staff');
+// The file and file password stay in this page. This format is separate
+// from apartment backups. Keep parameters fixed and bound the input size.
+const bytes=new TextEncoder();
+const magic=bytes.encode('LT360-CODES-1');
+async function fileKey(password,salt){
+  const material=await crypto.subtle.importKey('raw',bytes.encode(password),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},
+    material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+function saveFile(data){
+  const fields=document.createElement('form');
+  fields.hidden=true;
+  fields.method='post';
+  fields.innerHTML=`<p>Use a separate file password of at least 15 characters. Keep it away from the file. To open it, sign in and choose “Open saved codes” at the app code step.</p>
+    <label>File password<input type="password" autocomplete="new-password" required minlength="15" maxlength="256"></label>
+    <label>Repeat file password<input type="password" autocomplete="new-password" required maxlength="256"></label>
+    <button>Save encrypted file</button>`;
+  step.append(fields);
+  button('Download codes',()=>{
+    fields.hidden=false;
+    fields.elements[0].focus();
+  });
+  fields.onsubmit=e=>{
+    e.preventDefault();
+    const password=fields.elements[0].value;
+    if(password!==fields.elements[1].value||Array.from(password).length<15){
+      select('factor-error').textContent='Use the same file password twice, with at least 15 characters.';
+      return;
+    }
+    fields.reset();
+    run(async v=>{
+      const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+      const key=await fileKey(password,salt);
+      const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:magic},key,
+        bytes.encode(JSON.stringify({site:location.origin,codes:data.issued})));
+      if(v!==serial)return;
+      const url=URL.createObjectURL(new Blob([magic,salt,iv,sealed],{type:'application/octet-stream'}));
+      const a=document.createElement('a');a.href=url;a.download='LevelTwo360-'+Date.now()+'.lt360codes';a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),5000);
+      fields.hidden=true;
+      select('factor-error').textContent='Check your downloads before you close this box.';
+    });
+  };
+}
+function openFile(){
+  const details=document.createElement('details');
+  details.innerHTML=`<summary>Open saved codes</summary>
+    <p>Choose the file you saved for this site. This check stays on this device. Used or replaced codes will still be listed. Choose one you have not used.</p>
+    <form method="post"><label>Code file<input type="file" accept=".lt360codes" required></label>
+    <label>File password<input type="password" required maxlength="256" autocomplete="off"></label>
+    <button>Unlock file</button></form><div></div>`;
+  step.append(details);
+  const fields=details.querySelector('form'),list=details.querySelector('div');
+  details.ontoggle=()=>{if(!details.open){fields.reset();list.replaceChildren();}};
+  fields.onsubmit=e=>{
+    e.preventDefault();
+    const file=fields.elements[0].files[0],password=fields.elements[1].value;
+    fields.elements[1].value='';
+    list.replaceChildren();
+    run(async v=>{
+      try{
+        if(!file||file.size>2048||file.size<64)throw Error();
+        const encoded=new Uint8Array(await file.arrayBuffer()),n=magic.length;
+        if(!magic.every((b,i)=>b===encoded[i]))throw Error();
+        const key=await fileKey(password,encoded.slice(n,n+16));
+        const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:encoded.slice(n+16,n+28),additionalData:magic},key,encoded.slice(n+28));
+        const data=JSON.parse(new TextDecoder().decode(plain));
+        if(data.site!==location.origin||!Array.isArray(data.codes)||![1,8].includes(data.codes.length)||
+          !data.codes.every(c=>typeof c==='string'&&/^(?:[A-F0-9]{4}-){7}[A-F0-9]{4}$/.test(c)))throw Error();
+        if(v!==serial||!details.open)return;
+        data.codes.forEach((code,i)=>{
+          const b=document.createElement('button');
+          b.type='button';b.className='secondary';
+          b.textContent='Use code '+(i+1)+' · ends in '+code.slice(-4);
+          b.onclick=()=>{
+            select('factor-code').type='password';
+            select('factor-code').value=code;
+            list.replaceChildren();details.open=false;
+            step.querySelector('button').focus();
+          };
+          list.append(b);
+        });
+      }catch{throw Error('Could not open this file. Check the site, file and file password.');}
+    });
+  };
+}
 function showCodes(data,done,label){
   const one=data.issued.length===1;
   show(one?'Save your new code':'Save your emergency codes',
     '<p>'+(one?'Your other unused codes still work.':'Only this new set works. Discard all older lists.')+
-    ' You have '+data.remaining+' unused codes. Save them now. We cannot show them again.</p><p>Use a private printer or an approved secure folder. The file is plain text. This box closes in five minutes.</p>',done);
+    ' You have '+data.remaining+' unused codes. Save them now. We cannot show them again.</p><p>Use a private printer or an approved secure folder. The download needs a separate file password. This box closes in five minutes.</p>',done);
   select('factor-who').textContent=location.host+' · '+label+' · '+new Date().toLocaleDateString();
   select('factor-values').textContent=data.issued.join('\n');
   paper.hidden=false;
-  button('Download codes',()=>{
-    const url=URL.createObjectURL(new Blob([paper.innerText],{type:'text/plain'}));
-    const a=document.createElement('a');a.href=url;a.download='LevelTwo360-emergency-'+Date.now()+'.txt';a.click();
-    setTimeout(()=>URL.revokeObjectURL(url),5000);
-  });
+  saveFile(data);
   button('Print codes',()=>window.print(),true);
   button('Done',cancel);
 }
@@ -155,7 +237,7 @@ export async function challenge(data,back){
     });
   };
   button('Start over',cancel,true);
-  if(!setup)select('factor-code').focus();
+  if(!setup){openFile();select('factor-code').focus();}
 }
 export async function settings(){
   const response=await fetch('/api/staff/mfa',{cache:'no-store'});
