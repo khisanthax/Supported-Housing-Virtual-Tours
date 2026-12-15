@@ -1,5 +1,13 @@
 # Development log
 
+## 2026-12-15 – Draft PR #61 and unpublished installer verification
+
+Implementation 22bd042 on #59, preserving #58. All 134 tests passed locally. GitHub Actions runs 49599811460 and 49599977304 passed on that implementation. The supplemental local Worker probe passed including guest access and revocation. The local probe wrapper needed to handle an early 413 and release its stream before exit.
+
+- A local packaging rehearsal hit conflicting instructions from a stale template baseline. Updated official/rehearse-template.py to use approved a41cc232 with matching #58 source e6035bc. Kept the named recovery reviewer instructions from #59 and checked the copyright, license and third-party notices byte for byte. No public template changes.
+- Built the private review copy with offline dependencies. Static asset checks and local Wrangler/Chromium acceptance passed, including initial enrollment, encrypted restore with retry, storage isolation and update with retained data. Both new role flows passed again against that copy, including interrupted onboarding, private password change, reset and sign-in. No real accounts, hosted testing or deployment.
+- Next review #61 against #59, then seek owner authorization before any isolated hosted rehearsal. Measure hosted CPU and memory where available and try real clipboard delivery on a managed phone. Keep email recovery disabled.
+
 ## 2026-12-15 – Staff onboarding review and local verification
 
 Rechecked the first implementation for usability, recovery and compatibility. A pending Administrator must not count as the last usable Administrator or the full-site restore reviewer. Disable now cancels outstanding handoffs. A reset for a disabled account does not enable it. A restored site discards pending handoffs and keeps only the chosen reviewer enabled. Fixed the local packaging allow-list for the Cloudflare sign-in script and the existing operator recovery utility. Updated the synthetic release, upload, permission and six-room harnesses for server-issued passwords. No hosted probes.
