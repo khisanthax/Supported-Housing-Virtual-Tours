@@ -11,13 +11,14 @@ async function call(path,method='GET',body,cookie=admin,status=200,type='applica
  const bytes=Buffer.from(await r.arrayBuffer());samples.push({path:path.replace(/[a-f0-9]{32}/g,':id'),method,status:r.status,ms:Math.round(performance.now()-started)});
  assert.equal(r.status,status,method+' '+path);return {data:type==='application/json'&&r.headers.get('Content-Type')?.includes('application/json')?JSON.parse(bytes):bytes,cookie:r.headers.get('set-cookie')?.split(';')[0]};
 }
-async function login(username,password,status=200){
- try{return await call('/api/staff/sign-in','POST',{username,password},null,status);}
+async function login(username,password,status=200,newPassword){
+ const body={username,password,newPassword,confirmation:newPassword};
+ try{return await call('/api/staff/sign-in','POST',body,null,status);}
  catch(error){if(error.actual!==429)throw error;
   // The real shared ingress bucket covers this probe and concurrent browser probes.
   // Respect it rather than rotating addresses or weakening the limiter.
   await new Promise(r=>setTimeout(r,61000-Date.now()%60000));
-  return call('/api/staff/sign-in','POST',{username,password},null,status);
+  return call('/api/staff/sign-in','POST',body,null,status);
  }
 }
 try{
@@ -46,13 +47,15 @@ try{
  const secret=()=>randomBytes(24).toString('base64url');
  for(const role of ['administrator','editor']){
   const username='release-'+role+'-'+Date.now(),password=secret(),replacement=secret();accountNames.push(username);
-  await call('/api/staff/accounts','POST',{username,password,role},admin,201);
-  let session=(await login(username,password)).cookie;
+  const issued=await call('/api/staff/accounts','POST',{username,role},admin,201);
+  const start=await login(username,issued.data.temporaryPassword,202);
+  assert.ok(!start.cookie && start.data.changeRequired);
+  let session=(await login(username,issued.data.temporaryPassword,200,password)).cookie;
   if(role==='editor')await Promise.all([login(username,password),login(username,password)]);
   await call('/api/staff/accounts','GET',undefined,session,role==='administrator'?200:403);
-  await call('/api/staff/accounts','PATCH',{username,action:'reset',password:replacement});
+  const reset=await call('/api/staff/accounts','PATCH',{username,action:'reset'});
   await call('/api/staff/dashboard','GET',undefined,session,401);
-  await login(username,password,401);session=(await login(username,replacement)).cookie;
+  await login(username,password,401);session=(await login(username,reset.data.temporaryPassword,200,replacement)).cookie;
   await call('/api/staff/accounts','PATCH',{username,action:'disable'});
   await call('/api/staff/dashboard','GET',undefined,session,401);await login(username,replacement,401);
  }

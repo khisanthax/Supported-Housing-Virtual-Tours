@@ -64,3 +64,38 @@ refresh().then(()=>{for(const control of document.querySelectorAll('button:disab
 function updateUploadSelection(){for(const id of ['uploads-add','uploads-remove'])$(id).disabled=!uploadSelection.size;$('uploads-selection').textContent=uploadSelection.size+' selected';}
 $('manage-uploads').onclick=()=>operate(async()=>{managing=!managing;uploadSelection.clear();$('manage-uploads').setAttribute('aria-pressed',String(managing));await refresh();});
 for(const [id,actionName]of [['uploads-add','add'],['uploads-remove','remove']])$(id).onclick=()=>operate(async()=>{await api('uploads','PATCH',{action:actionName,apartments:[...uploadSelection],expectedRevision:uploads.revision});uploadSelection.clear();await refresh();$('message').textContent=actionName==='add'?'Selected apartments added to Uploads.':'Removed from Uploads only. Apartment photos, drafts and guest access are unchanged.';});
+
+if (access.passwordAccounts) {
+  const dialog = $('password-dialog'), form = $('personal');
+  $('change-password').hidden = false;
+  $('change-password').onclick = () => dialog.showModal();
+  $('cancel-change').onclick = () => dialog.close();
+  dialog.onclose = () => { form.reset(); $('password-status').textContent = ''; };
+  window.addEventListener('pagehide', () => { dialog.close(); form.reset(); });
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const buttons = form.querySelectorAll('button');
+    for (const button of buttons) button.disabled = true;
+    dialog.oncancel = event => event.preventDefault();
+    $('password-status').textContent = 'Saving…';
+    try {
+      const r = await fetch('/api/staff/change-password',{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(Object.fromEntries(new FormData(form)))
+      });
+      const result = await r.json();
+      if (!r.ok) {
+        $('password-status').textContent = result.error;
+        return;
+      }
+      dialog.close();
+      $('message').textContent = 'Password saved. Your other online sign-ins have ended.';
+    } catch {
+      form.reset();
+      $('password-status').textContent = 'We could not confirm the change. Sign in with your new password first. If needed, try the old one or ask an Administrator for help.';
+    } finally {
+      dialog.oncancel = null;
+      for (const button of buttons) button.disabled = false;
+    }
+  };
+}

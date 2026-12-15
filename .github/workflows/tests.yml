@@ -24,6 +24,8 @@ jobs:
       - run: npx playwright install chromium
       - run: npm run test:official -- --browser
       - run: node official/device-acceptance.mjs
+      - run: node official/device-acceptance.mjs --onboard=editor
+      - run: node official/device-acceptance.mjs --onboard=administrator
       - run: npm run test:local:browser
         env:
           LOCAL_TEST_OUTPUT: ${{ runner.temp }}/local-tours-evidence

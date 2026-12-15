@@ -147,8 +147,11 @@ try {
     photos[room.id]=(await reply.json()).id;
   }
   const apartment=await (await expect(first,origin,'/api/staff/apartments',201,{method:'POST',cookie,body:{tour,photos}})).json();
-  await expect(first,origin,'/api/staff/accounts',201,{method:'POST',cookie,body:{username:'synthetic-editor',role:'editor',password:'Synthetic editor test password'}});
-  const editor=await expect(first,origin,'/api/staff/sign-in',200,{method:'POST',body:{username:'synthetic-editor',password:'Synthetic editor test password'}});
+  const editorSetup=await expect(first,origin,'/api/staff/accounts',201,{method:'POST',cookie,body:{username:'synthetic-editor',role:'editor'}});
+  const editorLogin={username:'synthetic-editor',password:(await editorSetup.json()).temporaryPassword};
+  const prompt=await expect(first,origin,'/api/staff/sign-in',202,{method:'POST',body:editorLogin});
+  assert.equal(prompt.headers.get('Set-Cookie'),null);
+  const editor=await expect(first,origin,'/api/staff/sign-in',200,{method:'POST',body:{...editorLogin,newPassword:'Synthetic editor test password',confirmation:'Synthetic editor test password'}});
   await expect(first,origin,'/api/staff/accounts',403,{cookie:editor.headers.get('Set-Cookie').split(';')[0]});
   const restricted=editor.headers.get('set-cookie').split(';')[0];
   await expect(first,origin,'/api/staff/drafts/'+apartment.id,403,{cookie:restricted});
@@ -191,7 +194,8 @@ try {
   const legacyBytes=Buffer.concat([cleanSource.subarray(0,2),Buffer.from([255,254,0,marker.length+2]),marker,cleanSource.subarray(2)]);
   await site.writeImage(legacyKey,legacyBytes);
   await site.query('UPDATE photos SET bytes=? WHERE id=?',[legacyBytes.length,legacyKey]);
-  await expect(first,origin,'/api/staff/accounts',201,{method:'POST',cookie,body:{username:'former-owner',role:'administrator',password}});
+  const pendingAdmin=await expect(first,origin,'/api/staff/accounts',201,{method:'POST',cookie,body:{username:'former-owner',role:'administrator'}});
+  const pendingSecret=(await pendingAdmin.json()).temporaryPassword;
   const savedAudit=await site.query('SELECT * FROM access_history');
   await prepare(site.db); // Same release reapplied to existing records.
   assert.equal((await expect(first,origin,'/setup',303)).headers.get('Location'),'/staff');
@@ -226,7 +230,7 @@ try {
   await assert.rejects(restore(target,recovery),/same reviewed database schema/);
   await target.query('CREATE INDEX IF NOT EXISTS synthetic_updated_index ON photos(ready)');
   await assert.rejects(restore(target,{...recovery,expectedDigest:'f'.repeat(64)}),/SHA-256/);
-  for(const reviewer of [undefined,'synthetic-editor','missing'])await assert.rejects(restore(target,{...recovery,reviewer}),/LT360_RESTORE_ADMIN/);
+  for(const reviewer of [undefined,'synthetic-editor','missing','former-owner'])await assert.rejects(restore(target,{...recovery,reviewer}),/LT360_RESTORE_ADMIN/);
   const wrongKey=generateKeyPairSync('rsa',{modulusLength:3072}).privateKey.export({format:'jwk'});
   await assert.rejects(restore(target,{...recovery,privateKey:wrongKey}));
   assert.equal((await target.query('SELECT count(*) n FROM official_restore'))[0].n,0);
@@ -249,7 +253,7 @@ try {
   await restore(target,recovery);
   await assert.rejects(restore({...target,readImage:async()=>Buffer.from('wrong namespace')},recovery),/does not match the archive image storage/);
   const accounts=site=>site.query('SELECT * FROM staff_accounts ORDER BY username');
-  const expectedAccounts=(await accounts(site)).map(a=>a.username===admin?a:{...a,disabled:1,revision:a.revision+1});
+  const expectedAccounts=(await accounts(site)).map(a=>a.username===admin?a:{...a,disabled:1,revision:a.revision+1,password_verifier:a.username==='former-owner'?'reset-required':a.password_verifier});
   assert.ok(JSON.stringify(await accounts(target))===JSON.stringify(expectedAccounts),'Only the named reviewer should remain enabled, with verifiers intact.');
   for(const table of ['permissions','uac_policy'])
     assert.deepEqual(await target.query('SELECT * FROM '+table+' ORDER BY rowid'),await site.query('SELECT * FROM '+table+' ORDER BY rowid'));
@@ -263,7 +267,7 @@ try {
   assert.ok((await target.query('SELECT available FROM versions')).every(r=>r.available===Number.MAX_SAFE_INTEGER));
   await expect(second,restoredOrigin,'/api/guest/unlock',401,{method:'POST',body:invitation});
   assert.equal((await target.query('SELECT count(*) n FROM staff_accounts'))[0].n,3);
-  await expect(second,restoredOrigin,'/api/staff/sign-in',401,{method:'POST',body:{username:'former-owner',password}});
+  await expect(second,restoredOrigin,'/api/staff/sign-in',401,{method:'POST',body:{username:'former-owner',password:pendingSecret}});
   await expect(second,restoredOrigin,'/api/staff/sign-in',401,{method:'POST',body:{username:'synthetic-editor',password:'Synthetic editor test password'}});
   // Model a rollback to an older upload, with distinct D1 and KV on the newer version.
   const account='1'.repeat(32);

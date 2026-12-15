@@ -1,5 +1,9 @@
 # LevelTwo360 deployment roadmap
 
+**15 December 2026 · Staff onboarding in review.** Follow #59 and #58. Keep the first Administrator setup window at one hour. Staff and additional Administrators set their own passwords after a 24-hour temporary login. Existing passwords stay valid. Before release, review the handoff and recovery procedure, run isolated hosted checks with permission, and check mobile clipboard behavior on an approved device.
+
+**Later option, off by default.** Consider self-service recovery only for people who choose to add and verify an email address. Require agency approval, clear privacy and delivery rules, short-lived single-use reset links, limits on guesses and no disclosure of who has an account. Keep Administrator-assisted recovery and site-owner recovery available even without email. No email collection, delivery or MFA is added by this change.
+
 **14 December 2026 · PR #59 on #58.** Local session, offline withdrawal, cleanup and full recovery checks passed. No release or site changes. Next obtain independent review, test the exact authorized build on isolated hosted storage and agency hardware, then complete G01–G06. Keep offline rights off for the initial real pilot. [Evidence and limitations](docs/compliance/security-verification.md).
 
 **Phase 2.** Use the [six agency gates](docs/compliance/agency-packet.md). The old public template is on hold for real data. The private candidate passed synthetic local and hosted checks. The owner must approve the revision before an agency installs it. The Help Hub stays inactive.

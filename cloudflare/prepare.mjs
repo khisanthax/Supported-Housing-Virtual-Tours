@@ -71,31 +71,17 @@ await put('staff/editor/tour-editor.js',"import { importBatch } from './batch-dr
 for (const name of ['request-recovery.js','staff.html','staff-login.html','guest.html','staff.js','staff-login.js','guest.js','sharing.css']) {
   let content = await readFile(new URL('sharing/'+name,root),'utf8');
   if (name === 'staff-login.html') content = content
-    .replace('<label>Staff passphrase', '<label id="username-field" hidden>Username<input name="username" maxlength="64" autocomplete="username" disabled></label><label id="password-field">Staff passphrase')
-    .replace('<button>Sign in','<button disabled>Sign in');
-  if (name === 'staff-login.js') content = content
-    .replace("const form =",`// /staff served the signed-out page. Only check again if this browser has a vault.
-import('/offline/offline-store.js').then(async({storage})=>{
- if(!await storage('get','settings'))return;
- const r=await fetch('/api/staff/me',{cache:'no-store'});
- if(r.status===401)await storage('clear');
-}).catch(()=>{});
-const form =`)
-    .replace("form.addEventListener",`let individualAccounts;
-fetch('/api/staff/sign-in-mode').then(response => {
-  if (!response.ok) throw new Error();
-  return response.json();
-}).then(mode => {
-  individualAccounts = mode.individualAccounts;
-  document.querySelector('#username-field').hidden = !individualAccounts;
-  form.elements.username.disabled = !individualAccounts;
-  form.elements.username.required = individualAccounts;
-  document.querySelector('#password-field').firstChild.textContent = individualAccounts ? 'Password' : 'Staff passphrase';
-  form.querySelector('button').disabled = false;
-}).catch(() => { document.querySelector('#message').textContent = 'Sign-in is unavailable. Reload and try again.'; });
-form.addEventListener`)
-    .replace('JSON.stringify({passphrase:form.elements.passphrase.value})',
-      'JSON.stringify(individualAccounts ? {username:form.elements.username.value,password:form.elements.passphrase.value} : {passphrase:form.elements.passphrase.value})');
+    .replace('<label>Staff passphrase', '<label id="username-field" hidden>Username<input name="username" autocapitalize="none" spellcheck="false" maxlength="64" autocomplete="username" disabled></label><label id="password-field">Staff passphrase')
+    .replace('<button>Sign in','<button disabled>Sign in')
+    .replace('</main>', `<p id="help" hidden>New here? Enter the temporary password your Administrator gave you. It lasts 24 hours. Lost it or ran out of time? Ask them for a new one.</p>
+      <form id="choose" class="panel" method="post" hidden>
+        <p id="choosing"></p><p>Use at least 15 characters. Keep your new password private.</p>
+        <label>New password<input type="password" name="newPassword" required maxlength="256" autocomplete="new-password"></label>
+        <label>Repeat new password<input type="password" name="confirmation" required maxlength="256" autocomplete="new-password"></label>
+        <button>Save and sign in</button> <button type="button" class="secondary" id="start-over">Start over</button>
+        <p role="status" id="choose-message"></p>
+      </form></main>`);
+  if (name === 'staff-login.js') content = await readFile(new URL('cloudflare/staff-login.js',root),'utf8');
   if (name === 'staff.html') content = content
     .replace('<nav class="actions">', '<nav class="actions"><a class="button secondary" href="/staff/help" target="_blank" rel="noopener noreferrer">Staff guide</a>')
     .replace('<ul id="catalog">','<p><a hidden id="staff-accounts" href="/staff/accounts">Manage staff accounts</a></p><ul id="catalog">')

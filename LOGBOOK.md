@@ -1,5 +1,18 @@
 # Development log
 
+## 2026-12-15 – Staff onboarding review and local verification
+
+Rechecked the first implementation for usability, recovery and compatibility. A pending Administrator must not count as the last usable Administrator or the full-site restore reviewer. Disable now cancels outstanding handoffs. A reset for a disabled account does not enable it. A restored site discards pending handoffs and keeps only the chosen reviewer enabled. Fixed the local packaging allow-list for the Cloudflare sign-in script and the existing operator recovery utility. Updated the synthetic release, upload, permission and six-room harnesses for server-issued passwords. No hosted probes.
+
+- First pass 133/133. After adding a stale-client, origin, throttle and disabled-handoff regression, 134/134 passed. Two intentional session-write failures exercised transaction rollback. The normal test suite checks installer password expiry, guarded operator recovery and legacy authentication isolation.
+- Installer browser test initially hit a Miniflare internal error while preparing a local database under sandbox restrictions. Outside the sandbox the local dry-run build, first owner setup at 390 px, migrations, encrypted restore, interrupted retry, isolated storage, rollback and asset checks passed. Both role flows passed in local Chromium with a desktop Administrator and a 390 px touch viewport. Clipboard writes were simulated. PR #59 device, cleanup, offline and revocation checks passed. No physical phone test.
+- Node 24.12.0 on Windows, 20 sequential random hash/verify pairs with the unchanged scrypt profile. Process CPU p95/max 219/219 ms hash and 203/203 ms verify. Process peak RSS 69,332 KiB from 36,032 KiB before the first call. This is local process evidence, not isolate memory or hosted Worker CPU. Temporary sign-in verifies twice across two requests and hashes once. A personal change verifies then hashes. Global work limits include issuance and changes. No new binding, schema, dependency or service.
+- See STAFF.md, PILOT.md, official guides, DEPLOYMENT.md, BACKUPS.md and DEPLOYMENT-ROADMAP.md. Optional verified email recovery is future work only. Next check the unpublished package, push the branch and open a draft for review. No deployment, template publication, live data, billing or Help Hub changes.
+
+## 2026-12-15 – Staff onboarding implementation
+
+Based codex/staff-onboarding on #59 e6967c0 over #58 e6035bc. Reviewed AGENTS, contribution rules, roadmap, deployment and release guides and current account flows. Cloudflare account management now issues a one-time display of a 24-hour random password for Staff and additional Administrators. D1 stores only the deadline and salted verifier. No session until a confirmed password is committed. Self-service changes require a valid session and current password. Regular passwords and the 60-minute installation flow stay unchanged. Added role-specific browser tests to CI and new API cases covering expiry, race, interrupted writes, reset, denial, secret exclusion and retained roles. No email or MFA.
+
 ## 2026-12-14 – Security evidence and operator handoff, draft PR #59
 
 Implementation d9a0a61 on e6035bc (PR #58). Updated recovery comparison to verify only the approved reviewer stays active with intact verifiers. Recovery refuses a missing, Staff or unknown reviewer. Corrected the sign-in page to check for a saved vault before an extra status request after the enrollment browser test timed out. Re-tested using synthetic data only.

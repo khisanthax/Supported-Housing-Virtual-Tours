@@ -1,5 +1,7 @@
 # Encrypted apartment backups
 
+**Staff accounts in the onboarding update.** Pick a trusted, active Administrator who already set a private password in the backup. A person waiting to set one cannot review a restore. Only that reviewer starts active. A restored site rejects unused temporary passwords from the old site. Check each person's role and units. Make a fresh temporary password before enabling a user who needs one. A tour backup never includes logins.
+
 **Review build.** A full site restore requires a named recovery Administrator. Set `LT360_RESTORE_ADMIN` to the approved username before running the [maintenance tool](official/README.md). The user must be an active Administrator in the archive. This restores that account's old password verifier. Confirm control of that password first. All other accounts start disabled. Compare the offline, hold and access rules and every unit with the current withdrawal list before granting access. A portable apartment backup can still contain withdrawn views. Follow [disposal and recovery](docs/compliance/disposal.md).
 
 **Photo privacy.** New apartment backups keep clean photos. An old backup may hold GPS or camera tags. Importing it makes a clean draft. The original backup file stays as it was. Full site backups can hold old data. Store them in a safe place.

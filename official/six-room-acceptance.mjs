@@ -75,8 +75,9 @@ const password=randomBytes(24).toString('hex');
 await api('/api/official/enroll',200,{method:'POST',body:{code:key,username:'owner',password}});
 const login=async username=>(await api('/api/staff/sign-in',200,{method:'POST',body:{username,password}})).headers.get('set-cookie').split(';')[0];
 const cookie=await login('owner');
-await api('/api/staff/accounts',201,{method:'POST',cookie,body:{username:'tester',password,role:'editor'}});
-const editorCookie=await login('tester');
+const creation=await api('/api/staff/accounts',201,{method:'POST',cookie,body:{username:'tester',role:'editor'}});
+const firstSignIn=await api('/api/staff/sign-in',200,{method:'POST',body:{username:'tester',password:(await creation.json()).temporaryPassword,newPassword:password,confirmation:password}});
+const editorCookie=firstSignIn.headers.get('set-cookie').split(';')[0];
 await api('/api/staff/accounts',403,{cookie:editorCookie});
 const photos={};
 for(const [id,body] of images){

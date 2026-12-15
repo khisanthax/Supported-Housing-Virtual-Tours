@@ -7,11 +7,35 @@ function showField(input, visible) {
   input.disabled = !visible;
   if (!visible) input.value = '';
 }
-function updateResetField() {
-  showField(manage.elements.password, passwordAccounts && manage.elements.action.value === 'reset');
+const receipt = document.querySelector('#receipt');
+const temporary = document.querySelector('#one-time');
+const feedback = document.querySelector('#copy-status');
+let expiryTimer;
+function clearReceipt() {
+  clearTimeout(expiryTimer);
+  temporary.textContent = feedback.textContent = '';
+  receipt.close();
 }
-manage.elements.action.addEventListener('change', updateResetField);
-manage.elements.username.addEventListener('change', () => { manage.elements.password.value = ''; });
+receipt.addEventListener('close', () => { clearTimeout(expiryTimer); temporary.textContent = ''; });
+document.querySelector('#dismiss').onclick = clearReceipt;
+window.addEventListener('pagehide', clearReceipt);
+document.querySelector('#copy-temp').onclick = async () => {
+  if (!temporary.textContent) return;
+  try {
+    await navigator.clipboard.writeText(temporary.textContent);
+    feedback.textContent = 'Copied. Share it in private.';
+  } catch {
+    feedback.textContent = 'Select the password above and copy it by hand.';
+  }
+};
+function showReceipt(username, data) {
+  document.querySelector('#issued-to').textContent =
+    username + ' · Expires ' + new Date(data.expires).toLocaleString() + ' (24 hours).';
+  feedback.textContent = '';
+  temporary.textContent = data.temporaryPassword;
+  receipt.showModal();
+  expiryTimer = setTimeout(clearReceipt, 5 * 60 * 1000);
+}
 async function request(method, body) {
   const response = await fetch('/api/staff/accounts', {
     method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
@@ -35,15 +59,14 @@ async function refresh() {
   create.querySelector('button').textContent = passwordAccounts ? 'Create account' : 'Link account';
   showField(create.elements.firebaseUid, !passwordAccounts);
   showField(create.elements.email, !passwordAccounts);
-  showField(create.elements.password, passwordAccounts);
-  manage.elements.action.options[0].textContent = passwordAccounts ? 'Reset password' : 'Send password reset email';
+  document.querySelector('#handoff').hidden = !passwordAccounts;
+  manage.elements.action.options[0].textContent = passwordAccounts ? 'Make new temporary password' : 'Send password reset email';
   if (data.canRetire && !manage.querySelector('option[value="retire"]')) {
     manage.elements.action.add(new Option('Remove a disabled account for good','retire'));
   }
-  updateResetField();
   document.querySelector('#accounts').replaceChildren(...accounts.map(account => {
     const item = document.createElement('li');
-    item.textContent = account.username + ' · ' + (account.role==='editor'?'Staff':'Administrator') + (account.disabled ? ' · Disabled' : '');
+    item.textContent = account.username + ' · ' + (account.role==='editor'?'Staff':'Administrator') + (account.disabled ? ' · Disabled' : '') + (account.needsReset ? ' · Needs a new temporary password' : account.pending ? ' · Needs a private password' : '');
     return item;
   }));
   const selected = manage.elements.username.value;
@@ -55,23 +78,30 @@ async function refresh() {
   create.querySelector('button').disabled = false;
   manage.querySelector('button').disabled = !manage.elements.username.options.length;
 }
+let busy = false;
 for (const [form, method] of [[create, 'POST'], [manage, 'PATCH']]) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (busy) return;
     if(form===manage && manage.elements.action.value==='retire' &&
       !confirm('Remove '+manage.elements.username.value+' for good? This ends all sessions. The name stays in the history and cannot be used again.'))return;
+    const body = Object.fromEntries(new FormData(form));
+    if (passwordAccounts && body.action === 'reset' &&
+        !confirm('Make a new temporary password for ' + body.username + '? The old password and all online sign-ins will stop working. This will not enable a disabled account.')) return;
     const button = form.querySelector('button');
+    busy = true;
     button.disabled = true;
     try {
-      await request(method, Object.fromEntries(new FormData(form)));
+      const result = await request(method, body);
+      if (result.temporaryPassword) showReceipt(body.username.trim().toLowerCase(), result);
       const selected = manage.elements.username.value;
       form.reset();
       if (form === manage) manage.elements.username.value = selected;
-      updateResetField();
       await refresh();
-      message.textContent = 'Account updated.';
-    } catch (error) { message.textContent = error.message; }
-    finally { button.disabled = form === manage && !manage.elements.username.options.length; }
+      message.textContent = result.temporaryPassword ? 'Password issued. If it is lost, make a new one.' : 'Account updated.';
+    } catch (error) { message.textContent = error instanceof TypeError ?
+      'We lost the connection. Reload and check the account. If you missed the password, make a new one.' : error.message; }
+    finally { busy = false; button.disabled = form === manage && !manage.elements.username.options.length; }
   });
 }
 refresh().catch(error => { message.textContent = error.message; });

@@ -7,7 +7,12 @@ async function savePolicy(key,value){const d=await api(admin,'uac'),p=d.policies
 async function saveUi(label){const response=admin.waitForResponse(r=>r.url().endsWith('/api/staff/uac')&&r.request().method()==='PUT');await admin.getByRole('button',{name:label,exact:true}).click();assert.equal((await response).status(),200);await admin.getByText('Permissions saved. Subsequent protected requests use the new policy.',{exact:true}).waitFor();}
 try{
  admin=await login(b,process.env.PILOT_PROBE_USERNAME,pass);const me=await api(admin,'me');assert.equal(me.role,'administrator');
- await api(admin,'accounts','POST',{username,password,role:'editor'},201);createdUser=true;
+ const issued=await api(admin,'accounts','POST',{username,role:'editor'},201);createdUser=true;
+ const enrollment=await b.newContext();
+ try {
+   const result=await enrollment.request.post(o+'/api/staff/sign-in',{headers:{Origin:o},data:{username,password:issued.temporaryPassword,newPassword:password,confirmation:password}});
+   assert.equal(result.status(),200);
+ } finally {await enrollment.close();}
  let account=(await api(admin,'uac')).accounts.find(a=>a.username===username);await api(admin,'uac','PATCH',{username,role:'administrator',expectedRevision:account.revision});const promoted=await login(edge,username,password);assert.equal((await api(promoted,'me')).role,'administrator');account=(await api(admin,'uac')).accounts.find(a=>a.username===username);await api(admin,'uac','PATCH',{username,role:'staff',expectedRevision:account.revision});await api(promoted,'uac','GET',undefined,401);await promoted.close();
 
  const tour=JSON.parse(await readFile('cloudflare/sample.json'));const photos={};for(const r of tour.rooms){const res=await admin.request.post(o+'/api/staff/photos',{headers:{Origin:o,'Content-Type':'image/jpeg'},data:await readFile('cloudflare/sample-images/'+r.id+'.jpg')});assert.equal(res.status(),201);photos[r.id]=(await res.json()).id;}

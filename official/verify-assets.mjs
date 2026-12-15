@@ -14,6 +14,11 @@ assert.ok(!prefix.length||/^\/\*![\s\S]*?\*\/\s*$/.test(prefix.toString())&&pref
 for(const name of ['private-tour.js','photo-privacy.js','encrypted-backup.js']){
  assert.deepEqual(await readFile(join(root,'cloudflare/generated/staff/editor',name)),await readFile(join(root,'dist',name)));
 }
+await readFile(join(root,'cloudflare/bootstrap-password-admin.mjs'));
+for (const name of ['staff-login.js','staff-accounts.js','gallery.js']) {
+  const built=await readFile(join(root,'cloudflare/generated/sharing',name));
+  assert.deepEqual(built,await readFile(join(root,'cloudflare',name)),'Check the shipped account screens');
+}
 const c=JSON.parse(await readFile(join(root,'wrangler.jsonc'),'utf8'));
 assert.equal(c.vars.OFFICIAL_DEPLOY,'1');assert.equal(c.vars.TOUR_UAC,'1');assert.equal(c.vars.STAFF_AUTH_MODE,'password');
 assert.equal(c.d1_databases.length,1);assert.equal(c.kv_namespaces.length,1);assert.equal(c.durable_objects.bindings.length,1);

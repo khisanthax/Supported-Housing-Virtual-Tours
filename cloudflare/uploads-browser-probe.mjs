@@ -20,7 +20,12 @@ try{
  const source=(await api(admin,'dashboard')).apartments.find(a=>/^Synthetic /.test(a.title)&&!a.archived&&a.viewpoints===3);assert.ok(source);const original=await api(admin,'drafts/'+source.id),prefix='Synthetic Uploads '+Date.now();
  for(const [title,tour,photos]of [[prefix+' Furnished',original.tour,original.photos],[prefix+' Blank',blankApartment(),{}]]){const a=await api(admin,'apartments','POST',{tour:{...tour,title},photos},201);apartments.push(a.id);}
  const [a,b]=apartments;await api(admin,'apartments/'+a,'PATCH',{action:'publish',privacyReviewed:true,expectedVersion:1});
- await api(admin,'accounts','POST',{username,password,role:'editor'},201);created=true;await policy({'apartment.edit':'deny'});
+ const issued=await api(admin,'accounts','POST',{username,role:'editor'},201);created=true;
+ const enrollment=await browser.newContext();
+ try {
+   const result=await enrollment.request.post(o+'/api/staff/sign-in',{headers:{Origin:o},data:{username,password:issued.temporaryPassword,newPassword:password,confirmation:password}});
+   assert.equal(result.status(),200);
+ } finally {await enrollment.close();}await policy({'apartment.edit':'deny'});
  await admin.reload();await admin.getByRole('button',{name:'Manage Uploads',exact:true}).click();for(const id of apartments)await admin.locator('[data-apartment="'+id+'"] input[type=checkbox]').check();
  const patch=admin.waitForResponse(r=>r.url().endsWith('/api/staff/uploads')&&r.request().method()==='PATCH');await admin.getByRole('button',{name:'Add Selected to Uploads',exact:true}).click();assert.equal((await patch).status(),200);await admin.getByText('Selected apartments added to Uploads.',{exact:true}).waitFor();await admin.screenshot({path:root+'/desktop-manage-uploads.png'});
  await admin.goto(o+'/staff/uploads');await admin.locator('#uploads-catalog [data-apartment="'+a+'"]').waitFor();await admin.locator('#uploads-catalog [data-apartment="'+a+'"] img').evaluate(img=>img.decode());await admin.screenshot({path:root+'/desktop-uploads-gallery.png'});

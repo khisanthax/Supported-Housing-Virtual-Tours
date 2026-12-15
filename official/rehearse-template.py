@@ -16,12 +16,15 @@ archive = git(template, "archive", "--format=zip", TEMPLATE)
 output.mkdir(parents=True, exist_ok=False)
 with zipfile.ZipFile(io.BytesIO(archive)) as source:
     source.extractall(output)
-extras = {"official/bootstrap.mjs", "dist/private-tour.js", "dist/photo-privacy.js", "official/update-guard.mjs",
+extras = {"cloudflare/staff-login.js", "official/bootstrap.mjs", "dist/private-tour.js", "dist/photo-privacy.js", "official/update-guard.mjs",
           "sharing/request-recovery.js", "official/migrations/0008_draft_receipts.sql",
           "official/PILOT.md", "docs/compliance/agency-packet.md"}
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    for name in git(repo, "diff", "--name-only", BASE, "HEAD").decode().splitlines():
+    changed = set(git(repo, "diff", "--name-only", BASE, "HEAD").decode().splitlines())
+    # Include the guarded, operator-only recovery tool even when unchanged since BASE.
+    extras.add("cloudflare/bootstrap-password-admin.mjs")
+    for name in sorted(changed | extras):
         dest = output / name
         if not dest.is_file() and name not in extras:
             continue

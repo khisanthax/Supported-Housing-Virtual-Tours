@@ -32,6 +32,27 @@ The site owner keeps a record of the website, the GitHub copy and the two stores
 
 A failed build may leave resources provisioned. Review **Builds** and the selected bindings, fix the reported issue and retry on the existing Worker. In the Workers Free rehearsal, the button's generated build token applied all seven D1 migrations. If your build reports a migration authorization error, have your Cloudflare owner check **Settings → Builds → API token** for Worker deployment and D1 Edit permissions on the agency account. If the app reports an address mismatch after a rename, use the agency recovery procedure and keep the old site available until the new installation is verified.
 
+## Add someone or help them sign in
+
+1. Open **Manage staff accounts**. Pick a username and choose **Staff** for most people. Choose **Administrator** only for a person who can manage the whole site. Click **Create account**.
+2. Choose **Copy password**. If the button fails, select the password and copy it by hand. We show it once. The box closes after five minutes. The password works for **24 hours**.
+3. Check who you are giving it to. Give them the site address, username and temporary password in private. Use a way your agency approves. Close the box and clear your clipboard. Keep passwords out of notes, screenshots and help requests.
+4. Give Staff access only to the apartments they need. They start with none. Ask them to check what they see.
+
+**First sign-in.** Open your agency site. Enter your username and temporary password. Choose a new password with at least 15 characters. Type it twice and choose **Save and sign in**. Keep it private. It has no set end date. To change it later, open **Change my password** in the Gallery. Enter your current password and type the new one twice. Other online sign-ins will end.
+
+**If you get cut off.** If you had already clicked Save, try your new password first. Otherwise try your temporary one again. If it has expired or you lost it, ask an Administrator for help. You do not need email.
+
+**If someone needs a reset.** Check their identity first. In **Manage staff accounts**, select their name and **Make new temporary password**. Click **Apply change** and confirm. The old password and all their online sign-ins stop working. Only the latest password works. If you missed the box, check the account and make another one. A reset alone keeps a disabled account disabled. If you disable someone with an unused temporary password, make a fresh one before they return.
+
+**If an Administrator needs help.** Another Administrator can use the same steps. Keep a second trusted Administrator who has finished signing in. If no one can sign in, ask the site owner to use the existing recovery steps. Do not run setup again. Guest links and copies on phones without a signal need separate checks.
+
+### When no Administrator can sign in
+
+Ask the agency’s Cloudflare owner to help. They must check the person’s identity, the site and the database first. They should use the recovery tool only for an approved, existing Administrator. It cannot bring back an account removed for good.
+
+The site owner can use Node 24 and `cloudflare/bootstrap-password-admin.mjs USERNAME --recover`. Feed a new private password through protected standard input. Never put it on the command line. Save the output in a private file outside the project. It holds a password check. Use the agency’s approved D1 tool to run that file on the right database. Check that `recovered_administrators` is exactly 1. Remove the file safely. Sign in and check that old sign-ins fail. Use **Change my password** right away if anyone else knew the recovery password. This tool enables the account. Do not use it for routine resets.
+
 ## Backups and recovery
 
 The [pilot checklist](PILOT.md) includes common installation issues, who handles recovery and what to verify before sharing tours.
@@ -56,7 +77,7 @@ npm run agency:maintenance -- restore TARGET_ACCOUNT_ID TARGET_WORKER_NAME BACKU
 ```
 
 - **Backup** pauses staff and guest access. The database blocks writes already in flight. Backups cover every ready image listed in D1, even when a KV listing omits it. The tool authenticates and decrypts the encrypted file locally for a restore check before reporting the SHA-256. Store that reference separately with the backup date, app revision and Worker configuration receipt. Store a separate copy of the agency repository and its dependency lockfile. Reserved uploads, sessions and transient diagnostic counters are recreated or require sign-in again.
-- **Before restore** set `LT360_RESTORE_ADMIN` to one approved Administrator username from the backup. Confirm that person still controls the password from that date. Use the same name on retry. Do not use an old account you no longer trust. If no safe account remains, stop and ask your site owner. Keep the new site private during checks.
+- **Before restore** set `LT360_RESTORE_ADMIN` to one approved Administrator username from the backup. Choose someone who had already set a private password. Old temporary passwords will not work on the restored site. Confirm that person still controls the password from that date. Use the same name on retry. Do not use an old account you no longer trust. If no safe account remains, stop and ask your site owner. Keep the new site private during checks.
 - **Restore** first deploys the matching reviewed revision to a new Worker with independent D1 and KV resources. Leave its Administrator unclaimed. If the deployment form requires a temporary password, use a fresh random value and skip enrollment. Run restore against that Worker. The tool checks the trusted digest, database schema and required image bytes, restores staff accounts and guest-verification state, and pins the new URL only after copying and verifying records. Sign in as the reviewer. Reapply all holds, removals and access changes. Check offline hours. Reset passwords before turning other accounts back on. Give guests the new site address and reissue invitations when needed. Restore refuses to overwrite an initialized installation.
 - **Interrupted operations** are recoverable. Inspect the destination and retry the same restore with the same file and digest after the tool exits. If the process was killed, confirm it is stopped before clearing its exact owner marker with `unlock-restore ACCOUNT_ID WORKER_NAME MARKER OWNER`. This keeps the unfinished site closed. If a backup was killed, inspect and use `unlock-backup ACCOUNT_ID WORKER_NAME MARKER` only after confirming it stopped. Never unlock a job still running. Treat any file without a verified backup receipt as incomplete.
 - This is a logical backup. Keep install configuration and the source revision separately. A restore targets the same reviewed schema before subsequent migrations. Back up before upgrades and periodically verify that a second agency operator can restore without the original installer.
